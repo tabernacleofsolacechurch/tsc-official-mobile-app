@@ -56,11 +56,11 @@ app.replaceChildren(h('p',{class:'muted'},'Loading...'));
 rest('profiles?select=roles,active&id=eq.'+S.user.id).then(function(p){p=p&&p[0];
 if(!p||!p.active||!p.roles||!p.roles.length){S=null;save();showLogin('This account does not have dashboard access.');return;}
 ME=p;loadAll();}).catch(function(e){S=null;save();showLogin(e.message);});}
-var T=[['overview','Overview'],['prayer_requests','Prayer'],['members','Members'],['new_believer_requests','New believers'],['devotionals','Devotionals'],['programmes','Programmes'],['sermons','Sermons'],['testimonies','Testimonies'],['contact_enquiries','Enquiries'],['gallery_items','Gallery'],['counselling_requests','Counselling'],['finance_records','Finance'],['team','Team']];
+var T=[['overview','Overview'],['prayer_requests','Prayer'],['members','Members'],['new_believer_requests','New believers'],['devotionals','Devotionals'],['programmes','Programmes'],['sermons','Sermons'],['testimonies','Testimonies'],['contact_enquiries','Enquiries'],['gallery_items','Gallery'],['counselling_requests','Counselling'],['finance_records','Finance'],['reports','Reports'],['team','Team']];
 var OR={finance_records:'entry_date.desc',devotionals:'publish_date.desc',programmes:'start_at.desc',sermons:'preached_on.desc'};
 var ST={counselling_requests:['new','assigned','scheduled','closed'],testimonies:['pending','published','rejected'],contact_enquiries:['new','contacted','closed'],prayer_requests:['new','received','assigned','followed_up','closed'],members:['new_registration','contacted','active'],new_believer_requests:['new','contacted','followed_up','closed']};
 function isNew(r){return r.status==='new'||r.status==='new_registration'||r.status==='pending';}
-function loadAll(){Promise.all(T.map(function(t){if(t[0]==='team'||t[0]==='overview')return Promise.resolve();return rest(t[0]+'?select=*&order='+(OR[t[0]]||'created_at.desc')+'&limit=300').then(function(r){D[t[0]]=r||[];D[t[0]+'_err']='';}).catch(function(e){D[t[0]]=[];D[t[0]+'_err']=e.message;});})).then(render);}
+function loadAll(){Promise.all(T.map(function(t){if(t[0]==='reports'||t[0]==='team'||t[0]==='overview')return Promise.resolve();return rest(t[0]+'?select=*&order='+(OR[t[0]]||'created_at.desc')+'&limit=300').then(function(r){D[t[0]]=r||[];D[t[0]+'_err']='';}).catch(function(e){D[t[0]]=[];D[t[0]+'_err']=e.message;});})).then(render);}
 var tabsEl=h('div',{}),listEl=h('div',{});
 function out(){S=null;save();showLogin();}
 function render(){if(!canSee(cur)){var v0=vis()[0];if(v0)cur=v0[0];}app.replaceChildren(
@@ -169,8 +169,41 @@ if(!res||!res.length)throw new Error('You do not have permission to delete this.
 D[tb]=(D[tb]||[]).filter(function(x){return x.id!==r.id;});drawTabs();drawList();
 }).catch(function(e){note('Could not delete: '+e.message,1);});}
 function delBtn(tb,r,label,msg){return isSuper()&&h('button',{class:'btn alt',type:'button',style:'color:#ff9a9a;border-color:#ff9a9a',onclick:function(){delRow(tb,r,label,msg);}},'Delete');}
+var RM=null;
+function pad2(n){return String(n).padStart(2,'0');}
+function mkey(d){if(!d)return '';var s=String(d);if(s.length===10)return s.slice(0,7);var x=new Date(s);return x.getFullYear()+'-'+pad2(x.getMonth()+1);}
+function mlabel(k){return new Date(+k.slice(0,4),+k.slice(5,7)-1,1).toLocaleString('en-GB',{month:'long',year:'numeric'});}
+function esc(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function csvCell(v){if(v==null)return '';if(Array.isArray(v))v=v.join('; ');else if(typeof v==='object')v=JSON.stringify(v);v=String(v);if(/^[=@]/.test(v)||/^[+\-][^0-9]/.test(v))v="'"+v;return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
+function csvText(rows){var cols=[];rows.forEach(function(r){Object.keys(r).forEach(function(k){if(cols.indexOf(k)<0)cols.push(k);});});return [cols.map(csvCell).join(',')].concat(rows.map(function(r){return cols.map(function(k){return csvCell(r[k]);}).join(',');})).join('\r\n');}
+function csvDownload(name,rows){if(!rows.length){alert('There is nothing to export yet.');return;}var blob=new Blob(['\ufeff'+csvText(rows)],{type:'text/csv;charset=utf-8'});var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1000);}
+function repData(key){
+function cnt(t,f){return (D[t]||[]).filter(function(r){return mkey(r[f||'created_at'])===key;}).length;}
+function pubc(t,f){return (D[t]||[]).filter(function(r){return r.status==='published'&&mkey(r[f])===key;}).length;}
+var rows=[['Prayer requests received',cnt('prayer_requests')],['New member registrations',cnt('members')],['New believer requests',cnt('new_believer_requests')],['Counselling requests',cnt('counselling_requests')],['Contact and invitation enquiries',cnt('contact_enquiries')],['Testimonies received',cnt('testimonies')],['Devotionals published',pubc('devotionals','publish_date')],['Sermons preached',pubc('sermons','preached_on')],['Programmes held',pubc('programmes','start_at')]];
+var fin={};(D.finance_records||[]).forEach(function(r){if(mkey(r.entry_date)!==key)return;var c=r.currency||'NGN',o=fin[c]=fin[c]||{inc:0,exp:0,ic:{},ec:{}},a=Number(r.amount)||0,cat=r.category||'Other';if(r.type==='income'){o.inc+=a;o.ic[cat]=(o.ic[cat]||0)+a;}else{o.exp+=a;o.ec[cat]=(o.ec[cat]||0)+a;}});
+return {rows:rows,fin:fin};}
+function repCsv(key,d){var out=d.rows.map(function(r){return {Item:r[0],Value:r[1]};});Object.keys(d.fin).forEach(function(c){var o=d.fin[c];out.push({Item:'Income ('+c+')',Value:o.inc},{Item:'Expenses ('+c+')',Value:o.exp},{Item:'Balance ('+c+')',Value:o.inc-o.exp});});csvDownload('tsc-report-'+key+'.csv',out);}
+function catTable(t,o,c){var k=Object.keys(o);if(!k.length)return '';return '<p class="m">'+esc(t)+'</p><table>'+k.map(function(x){return '<tr><td>'+esc(x)+'</td><td>'+esc(fmt(o[x],c))+'</td></tr>';}).join('')+'</table>';}
+function repPrint(key,d){
+var html='<!DOCTYPE html><html><head><meta charset="utf-8"><title>TSC report '+esc(key)+'</title><style>body{font:15px/1.6 system-ui,sans-serif;color:#111;padding:24px}h1{font-size:22px;margin:0}h2{font-size:17px;margin:20px 0 6px;border-bottom:1px solid #ccc}table{border-collapse:collapse;width:100%}td{padding:4px 6px;border-bottom:1px solid #eee}td:last-child{text-align:right}.m{color:#666;font-size:13px}</style></head><body><h1>Tabernacle of Solace Church</h1><p class="m">Monthly report: '+esc(mlabel(key))+' - generated '+esc(new Date().toLocaleDateString('en-GB'))+'</p><h2>Ministry summary</h2><table>'+d.rows.map(function(r){return '<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td></tr>';}).join('')+'</table>';
+Object.keys(d.fin).forEach(function(c){var o=d.fin[c];html+='<h2>Finance ('+esc(c)+')</h2><table><tr><td>Income</td><td>'+esc(fmt(o.inc,c))+'</td></tr><tr><td>Expenses</td><td>'+esc(fmt(o.exp,c))+'</td></tr><tr><td><b>Balance</b></td><td><b>'+esc(fmt(o.inc-o.exp,c))+'</b></td></tr></table>'+catTable('Income by category',o.ic,c)+catTable('Expenses by category',o.ec,c);});
+html+='</body></html>';
+var w=window.open('','_blank');if(!w){alert('Please allow pop-ups for this page, then try again.');return;}
+w.document.open();w.document.write(html);w.document.close();setTimeout(function(){w.focus();w.print();},400);}
+function catLines(t,o,c){var k=Object.keys(o);if(!k.length)return null;return h('div',{},h('p',{class:'muted'},t),k.map(function(x){return h('p',{},x+': '+fmt(o[x],c));}));}
+function drawReports(){
+if(!RM)RM=mkey(new Date());
+var mi=h('input',{type:'month',class:'in'});mi.value=RM;mi.addEventListener('change',function(){if(mi.value){RM=mi.value;drawReports();}});
+var d=repData(RM);
+var parts=[h('div',{class:'card'},h('h2',{},'Monthly report'),h('label',{class:'fl'},'Month',mi),h('button',{class:'btn',type:'button',onclick:function(){repPrint(RM,d);}},'Print or save as PDF'),h('button',{class:'btn alt',type:'button',onclick:function(){repCsv(RM,d);}},'Download summary (CSV)'),h('p',{class:'muted'},'Counts use the latest 300 entries of each type.')),
+h('div',{class:'card'},h('h3',{},mlabel(RM)),d.rows.map(function(r){return h('p',{},r[0]+': ',h('b',{},String(r[1])));}))];
+Object.keys(d.fin).forEach(function(c){var o=d.fin[c];parts.push(h('div',{class:'card'},h('h3',{},'Finance ('+c+')'),h('p',{},'Income: '+fmt(o.inc,c)),h('p',{},'Expenses: '+fmt(o.exp,c)),h('p',{class:'nm'},'Balance: '+fmt(o.inc-o.exp,c)),catLines('Income by category',o.ic,c),catLines('Expenses by category',o.ec,c)));});
+var ex=[['prayer_requests','Prayer requests'],['members','Members'],['new_believer_requests','New believers'],['counselling_requests','Counselling'],['contact_enquiries','Enquiries'],['testimonies','Testimonies'],['finance_records','Finance records'],['devotionals','Devotionals'],['programmes','Programmes'],['sermons','Sermons']];
+parts.push(h('div',{class:'card'},h('h3',{},'Export data'),h('p',{class:'muted'},'These files contain private information. Keep them safe and delete them when you no longer need them.'),ex.map(function(e){return h('button',{class:'btn alt',type:'button',onclick:function(){csvDownload('tsc-'+e[0]+'.csv',D[e[0]]||[]);}},e[1]);})));
+listEl.replaceChildren.apply(listEl,parts);}
 function drawTabs(){tabsEl.replaceChildren(h('div',{style:'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px'},vis().map(function(t){var n=(D[t[0]]||[]).filter(isNew).length;return h('button',{class:'btn'+(t[0]===cur?'':' alt'),onclick:function(){cur=t[0];flt='all';drawTabs();drawList();}},t[1]+(n?' ('+n+' new)':''));})));}
-function drawList(){if(cur==='finance_records'){drawFin();return;}if(cur==='overview'){drawOverview();return;}if(cur==='team'){drawTeam();return;}if(cur==='testimonies'){drawTest();return;}if(CT.indexOf(cur)>-1){drawContent();return;}var rows=D[cur]||[];var all=ST[cur].slice();rows.forEach(function(r){if(r.status&&all.indexOf(r.status)<0)all.push(r.status);});
+function drawList(){if(cur==='reports'){drawReports();return;}if(cur==='finance_records'){drawFin();return;}if(cur==='overview'){drawOverview();return;}if(cur==='team'){drawTeam();return;}if(cur==='testimonies'){drawTest();return;}if(CT.indexOf(cur)>-1){drawContent();return;}var rows=D[cur]||[];var all=ST[cur].slice();rows.forEach(function(r){if(r.status&&all.indexOf(r.status)<0)all.push(r.status);});
 var f=h('select',{class:'in'},[h('option',{value:'all'},'All statuses')].concat(all.map(function(s){return h('option',{value:s},s.replace(/_/g,' '));})));
 f.value=flt;f.addEventListener('change',function(){flt=f.value;drawList();});
 var shown=rows.filter(function(r){return flt==='all'||r.status===flt;});
