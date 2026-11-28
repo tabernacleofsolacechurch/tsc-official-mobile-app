@@ -130,6 +130,7 @@ function c(t,d,r){return h('div',{class:'card',onclick:function(){go(r);}},h('h3
 app.replaceChildren(h('div',{class:'card'},h('h2',{},'More from TSC'),h('p',{class:'muted'},'We would love to hear from you.')),
 h('div',{class:'card',onclick:function(){window.open('https://tabernacleofsolacechurch.github.io/bot.html','_blank');}},h('h3',{},'Ask TSC AI'),h('p',{class:'muted'},'Chat with our digital assistant.')),
 c('Bible Reading Plan','Read through the Bible in a year.','plan'),
+c('Our branches','Find a TSC church near you.','bran'),
 c('TSC Radio','Programme times and listen live.','radio'),
 c('Audio Library','Listen to sermons and teachings.','aud'),
 c('Gallery','Photos from our services and events.','gal'),
@@ -310,14 +311,22 @@ if(m.length>3000)return{error:'Your message is too long.'};
 if(!ck('qk'))return{error:'Please tick the consent box to continue.'};
 return{body:{full_name:f,phone:p,email:e||null,preferred_contact:v('qc'),preferred_mode:v('qm'),topic:v('qt'),message:m||null,consent:true,status:'new'}};
 },'counselling_requests',null,'Thank you. A member of our pastoral team will contact you in confidence.');}
+function bran(){say('Loading...');apiO('branches','id,name,is_headquarters,city,address,pastor_name,phone,email,service_times,map_url','name.asc').then(function(rows){
+rows=rows.slice().sort(function(a,b){return (b.is_headquarters?1:0)-(a.is_headquarters?1:0)||String(a.name).localeCompare(String(b.name));});
+var parts=[back(),h('div',{class:'card'},h('h2',{},'Our branches'),h('p',{class:'muted'},'Find a TSC church near you.'))];
+if(!rows.length)parts.push(h('p',{class:'muted'},'Branch details will appear here soon.'));
+rows.forEach(function(b){var ph=String(b.phone||'').replace(/[^\d+]/g,''),loc=[b.city,b.address].filter(Boolean).join(', ');
+parts.push(h('div',{class:'card'},h('h3',{},b.name+(b.is_headquarters?' (Headquarters)':'')),loc&&h('p',{},loc),b.pastor_name&&h('p',{class:'muted'},'Pastor: '+b.pastor_name),b.service_times&&h('div',{},h('p',{class:'muted'},'Service times'),paras(b.service_times)),
+h('div',{},ph&&h('a',{class:'btn',href:'tel:'+ph},'Call'),safe(b.map_url)&&h('a',{class:'btn alt',href:safe(b.map_url),target:'_blank',rel:'noopener'},'Map'),b.email&&h('a',{class:'btn alt',href:'mailto:'+b.email},'Email'))));});
+app.replaceChildren.apply(app,parts);}).catch(function(e){fail(e,bran);});}
 var tabs=[['home','Home'],['devo','Devotional'],['prog','Programmes'],['serm','Sermons'],['conn','More']];
 var nav=document.getElementById('nav');
 tabs.forEach(function(t){nav.append(h('button',{id:'t-'+t[0],onclick:function(){go(t[0]);}},t[1]));});
 function go(r){location.hash='#'+r;}
 function route(){var p=(location.hash||'#home').slice(1).split('/');var r=p[0];
-var hl=['about','pray','join','nb','radio','aud','gal','test','tform','ctc','coun','plan'].indexOf(r)>-1?'conn':r;tabs.forEach(function(t){document.getElementById('t-'+t[0]).className=t[0]===hl?'on':'';});
+var hl=['about','pray','join','nb','radio','aud','gal','test','tform','bran','ctc','coun','plan'].indexOf(r)>-1?'conn':r;tabs.forEach(function(t){document.getElementById('t-'+t[0]).className=t[0]===hl?'on':'';});
 window.scrollTo(0,0);
-if(r==='devo'&&p[1])devoOne(p[1]);else if(r==='devo')devoList();else if(r==='prog')prog();else if(r==='serm')serm();else if(r==='about')about();else if(r==='conn')conn();else if(r==='pray')fPray();else if(r==='join')fJoin();else if(r==='nb')fNew();else if(r==='radio')radio();else if(r==='aud')aud();else if(r==='gal')gal();else if(r==='test')test();else if(r==='tform')fTest();else if(r==='ctc')fCtc();else if(r==='plan'){pview=0;plan();}else if(r==='coun')fCoun();else home();}
+if(r==='devo'&&p[1])devoOne(p[1]);else if(r==='devo')devoList();else if(r==='prog')prog();else if(r==='serm')serm();else if(r==='about')about();else if(r==='conn')conn();else if(r==='pray')fPray();else if(r==='join')fJoin();else if(r==='nb')fNew();else if(r==='radio')radio();else if(r==='aud')aud();else if(r==='gal')gal();else if(r==='test')test();else if(r==='tform')fTest();else if(r==='ctc')fCtc();else if(r==='plan'){pview=0;plan();}else if(r==='coun')fCoun();else if(r==='bran')bran();else home();}
 window.addEventListener('hashchange',route);route();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script></body></html>
