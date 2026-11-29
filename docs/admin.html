@@ -56,8 +56,8 @@ app.replaceChildren(h('p',{class:'muted'},'Loading...'));
 rest('profiles?select=roles,active&id=eq.'+S.user.id).then(function(p){p=p&&p[0];
 if(!p||!p.active||!p.roles||!p.roles.length){S=null;save();showLogin('This account does not have dashboard access.');return;}
 ME=p;loadAll();}).catch(function(e){S=null;save();showLogin(e.message);});}
-var T=[['overview','Overview'],['prayer_requests','Prayer'],['members','Members'],['new_believer_requests','New believers'],['devotionals','Devotionals'],['programmes','Programmes'],['sermons','Sermons'],['testimonies','Testimonies'],['contact_enquiries','Enquiries'],['gallery_items','Gallery'],['counselling_requests','Counselling'],['finance_records','Finance'],['reports','Reports'],['branches','Branches'],['team','Team']];
-var OR={branches:'name.asc',finance_records:'entry_date.desc',devotionals:'publish_date.desc',programmes:'start_at.desc',sermons:'preached_on.desc'};
+var T=[['overview','Overview'],['prayer_requests','Prayer'],['members','Members'],['new_believer_requests','New believers'],['devotionals','Devotionals'],['programmes','Programmes'],['sermons','Sermons'],['testimonies','Testimonies'],['contact_enquiries','Enquiries'],['gallery_items','Gallery'],['counselling_requests','Counselling'],['finance_records','Finance'],['reports','Reports'],['branches','Branches'],['staff_members','Staff'],['payroll_records','Payroll'],['team','Team']];
+var OR={staff_members:'full_name.asc',payroll_records:'period.desc',branches:'name.asc',finance_records:'entry_date.desc',devotionals:'publish_date.desc',programmes:'start_at.desc',sermons:'preached_on.desc'};
 var ST={counselling_requests:['new','assigned','scheduled','closed'],testimonies:['pending','published','rejected'],contact_enquiries:['new','contacted','closed'],prayer_requests:['new','received','assigned','followed_up','closed'],members:['new_registration','contacted','active'],new_believer_requests:['new','contacted','followed_up','closed']};
 function isNew(r){return r.status==='new'||r.status==='new_registration'||r.status==='pending';}
 function loadAll(){Promise.all(T.map(function(t){if(t[0]==='reports'||t[0]==='team'||t[0]==='overview')return Promise.resolve();return rest(t[0]+'?select=*&order='+(OR[t[0]]||'created_at.desc')+'&limit=300').then(function(r){D[t[0]]=r||[];D[t[0]+'_err']='';}).catch(function(e){D[t[0]]=[];D[t[0]+'_err']=e.message;});})).then(render);}
@@ -65,7 +65,7 @@ var tabsEl=h('div',{}),listEl=h('div',{});
 function out(){S=null;save();showLogin();}
 function render(){if(!canSee(cur)){var v0=vis()[0];if(v0)cur=v0[0];}app.replaceChildren(
 h('div',{class:'card'},h('p',{class:'muted'},'Signed in as '+S.user.email+' ('+ME.roles.join(', ')+')'),h('button',{class:'btn alt',onclick:out},'Sign out'),h('button',{class:'btn alt',onclick:loadAll},'Refresh')),tabsEl,listEl);drawTabs();drawList();}
-var TV={prayer_requests:['pastoral_admin'],members:['pastoral_admin'],new_believer_requests:['pastoral_admin'],counselling_requests:['pastoral_admin'],contact_enquiries:['pastoral_admin','events_admin'],testimonies:['pastoral_admin','content_editor'],devotionals:['content_editor'],sermons:['content_editor'],programmes:['content_editor','events_admin'],gallery_items:['content_editor','events_admin'],finance_records:['finance_admin'],team:[],overview:['pastoral_admin','content_editor','events_admin','finance_admin']};
+var TV={prayer_requests:['pastoral_admin'],members:['pastoral_admin'],new_believer_requests:['pastoral_admin'],counselling_requests:['pastoral_admin'],contact_enquiries:['pastoral_admin','events_admin'],testimonies:['pastoral_admin','content_editor'],devotionals:['content_editor'],sermons:['content_editor'],programmes:['content_editor','events_admin'],gallery_items:['content_editor','events_admin'],finance_records:['finance_admin'],staff_members:['finance_admin'],payroll_records:['finance_admin'],team:[],overview:['pastoral_admin','content_editor','events_admin','finance_admin']};
 function canSee(k){var r=(ME&&ME.roles)||[];if(r.indexOf('super_admin')>-1)return true;return (TV[k]||[]).some(function(x){return r.indexOf(x)>-1;});}
 function vis(){return T.filter(function(t){return canSee(t[0]);});}
 var RL=[['super_admin','Super admin (everything)'],['pastoral_admin','Pastoral: prayer, members, new believers, counselling'],['content_editor','Content: devotionals, sermons, gallery, testimonies'],['events_admin','Events: programmes, gallery, enquiries'],['finance_admin','Finance (coming soon)']];
@@ -202,8 +202,76 @@ Object.keys(d.fin).forEach(function(c){var o=d.fin[c];parts.push(h('div',{class:
 var ex=[['prayer_requests','Prayer requests'],['members','Members'],['new_believer_requests','New believers'],['counselling_requests','Counselling'],['contact_enquiries','Enquiries'],['testimonies','Testimonies'],['finance_records','Finance records'],['devotionals','Devotionals'],['programmes','Programmes'],['sermons','Sermons']];
 parts.push(h('div',{class:'card'},h('h3',{},'Export data'),h('p',{class:'muted'},'These files contain private information. Keep them safe and delete them when you no longer need them.'),ex.map(function(e){return h('button',{class:'btn alt',type:'button',onclick:function(){csvDownload('tsc-'+e[0]+'.csv',D[e[0]]||[]);}},e[1]);})));
 listEl.replaceChildren.apply(listEl,parts);}
+function smoney(n,c){return (c||'NGN')+' '+Number(n||0).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function sIsSuper(){return !!(ME&&ME.roles&&ME.roles.indexOf('super_admin')>-1);}
+function sDelRow(tb,r,label,msg){
+if(!confirm('Delete permanently?\n'+label+'\nThis cannot be undone.'))return;
+msg.textContent='Deleting...';
+rest(tb+'?id=eq.'+encodeURIComponent(r.id),{method:'DELETE',headers:{Prefer:'return=representation'}}).then(function(res){
+if(!res||!res.length)throw new Error('You do not have permission to delete this.');
+D[tb]=(D[tb]||[]).filter(function(x){return x.id!==r.id;});drawTabs();drawList();
+}).catch(function(e){msg.textContent='Could not delete: '+e.message;});}
+function sdcell(tb,r,label){var m=h('span',{class:'muted'},'');return [sIsSuper()&&h('button',{class:'btn alt',type:'button',style:'color:#ff9a9a;border-color:#ff9a9a',onclick:function(){sDelRow(tb,r,label,m);}},'Delete'),m];}
+var PM=null;
+function pmk(d){var s=String(d);if(s.length===10)return s.slice(0,7);var x=new Date(s);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0');}
+function pml(k){return new Date(+k.slice(0,4),+k.slice(5,7)-1,1).toLocaleString('en-GB',{month:'long',year:'numeric'});}
+function ltoday(){var d=new Date(),p=function(n){return String(n).padStart(2,'0');};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}
+var SF=[['full_name','Full name','text',1],['job_title','Job title','text'],['department','Department','text'],['employment_type','Employment type','sel',1,['full_time','part_time','contract','volunteer']],['start_date','Start date','date'],['phone','Phone','text'],['email','Email','text'],['monthly_salary','Monthly salary','num'],['currency','Currency','sel',1,['NGN','USD','GBP','EUR']],['bank_name','Bank name','text'],['account_name','Account name','text'],['account_number','Account number','text'],['status','Status','sel',1,['active','inactive']],['notes','Notes','area']];
+var PF=[['gross_amount','Gross amount','num',1],['deductions','Deductions','num',1],['status','Status','sel',1,['pending','paid']],['paid_on','Paid on','date'],['payment_ref','Payment reference','text'],['notes','Notes','area']];
+function recForm(tb,heading,spec,row){
+var els={},msg=h('p',{class:'err'});
+var kids=spec.map(function(f){var k=f[0],ty=f[2],el,v=row?row[k]:null;
+if(ty==='area'){el=h('textarea',{class:'in',rows:'3'});el.value=v||'';}
+else if(ty==='sel'){el=h('select',{class:'in'},f[4].map(function(x){return h('option',{value:x},x.replace(/_/g,' '));}));el.value=v||f[4][0];}
+else if(ty==='num'){el=h('input',{type:'number',step:'0.01',min:'0',class:'in'});el.value=(v==null?'':String(v));}
+else if(ty==='date'){el=h('input',{type:'date',class:'in'});el.value=v?String(v).slice(0,10):'';}
+else{el=h('input',{type:'text',class:'in'});el.value=v||'';}
+els[k]=el;return h('label',{class:'fl'},f[1]+(f[3]?' *':''),el);});
+var sb=h('button',{class:'btn',type:'button'},'Save');
+sb.addEventListener('click',function(){msg.textContent='';var o={};
+for(var i=0;i<spec.length;i++){var f=spec[i],k=f[0],ty=f[2],v=els[k].value.trim();
+if(f[3]&&!v){msg.textContent='Please fill in: '+f[1];return;}
+if(ty==='num'){if(v===''){o[k]=null;}else{var n=Number(v);if(!(n>=0)){msg.textContent=f[1]+' must be a number, zero or more.';return;}o[k]=n;}}
+else o[k]=(ty==='sel')?v:(v||null);}
+sb.disabled=true;sb.textContent='Saving...';
+var go=row?patch(tb,row.id,Object.assign(o,{updated_at:new Date().toISOString()})):rest(tb,{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify(Object.assign(o,{created_by:S.user.id}))});
+go.then(function(){loadAll();}).catch(function(e){sb.disabled=false;sb.textContent='Save';msg.textContent='Could not save: '+e.message;});});
+app.replaceChildren(h('button',{class:'btn alt',onclick:render},'Back'),h('div',{class:'card'},h('h2',{},heading),kids,msg,sb));}
+function drawStaff(){
+var rows=D.staff_members||[];
+var parts=[h('div',{class:'card'},h('h2',{},'Staff records'),h('p',{class:'muted'},'Only finance admins and super admins can see this page.'),h('button',{class:'btn',type:'button',onclick:function(){recForm('staff_members','Add staff member',SF,null);}},'Add staff member'))];
+if(D.staff_members_err)parts.push(h('p',{class:'err'},D.staff_members_err));
+if(!rows.length)parts.push(h('p',{class:'muted'},'No staff records yet.'));
+rows.forEach(function(s){parts.push(h('div',{class:'card'},h('p',{class:'nm'},s.full_name),h('p',{class:'muted'},[s.job_title,s.department,s.employment_type&&String(s.employment_type).replace(/_/g,' '),s.status].filter(Boolean).join(' - ')),s.monthly_salary!=null&&h('p',{},'Monthly salary: '+smoney(s.monthly_salary,s.currency)),s.phone&&h('p',{class:'muted'},s.phone),h('button',{class:'btn alt',type:'button',onclick:function(){recForm('staff_members','Edit staff member',SF,s);}},'Edit'),sdcell('staff_members',s,s.full_name)));});
+listEl.replaceChildren.apply(listEl,parts);}
+function payGen(){
+var per=PM+'-01',have={};
+(D.payroll_records||[]).forEach(function(p){if(pmk(p.period)===PM)have[p.staff_id]=1;});
+var todo=(D.staff_members||[]).filter(function(s){return s.status==='active'&&Number(s.monthly_salary)>0&&!have[s.id];});
+if(!todo.length){alert('Nothing to create. Every active staff member with a salary already has a record for this month.');return;}
+if(!confirm('Create '+todo.length+' payroll record(s) for '+pml(PM)+'?'))return;
+var body=todo.map(function(s){return {staff_id:s.id,period:per,gross_amount:Number(s.monthly_salary),deductions:0,currency:s.currency||'NGN',status:'pending',created_by:S.user.id};});
+rest('payroll_records',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify(body)}).then(function(){loadAll();}).catch(function(e){alert('Could not create payroll: '+e.message);});}
+function payRow(p){
+var st=(D.staff_members||[]).filter(function(x){return x.id===p.staff_id;})[0]||{};
+var g=Number(p.gross_amount)||0,d=Number(p.deductions)||0,c=p.currency||'NGN';
+var msg=h('span',{class:'muted'},'');
+var pb=h('button',{class:'btn'+(p.status==='paid'?' alt':''),type:'button'},p.status==='paid'?'Paid (tap to undo)':'Mark as paid');
+pb.addEventListener('click',function(){var np=p.status==='paid'?'pending':'paid',pd=np==='paid'?ltoday():null;msg.textContent='Saving...';patch('payroll_records',p.id,{status:np,paid_on:pd,updated_at:new Date().toISOString()}).then(function(){p.status=np;p.paid_on=pd;drawPay();}).catch(function(e){msg.textContent='Could not save: '+e.message;});});
+var pay=[st.bank_name,st.account_name,st.account_number].filter(Boolean).join(' - ');
+return h('div',{class:'card'},h('p',{class:'nm'},st.full_name||'(unknown staff)'),h('p',{class:'muted'},[st.job_title,p.status].filter(Boolean).join(' - ')),h('p',{},'Gross '+smoney(g,c)+' - Deductions '+smoney(d,c)),h('p',{class:'nm'},'Net pay: '+smoney(g-d,c)),pay&&h('p',{class:'muted'},'Pay to: '+pay),p.paid_on&&h('p',{class:'muted'},'Paid on '+p.paid_on),p.payment_ref&&h('p',{class:'muted'},'Ref: '+p.payment_ref),pb,h('button',{class:'btn alt',type:'button',onclick:function(){recForm('payroll_records','Edit payroll record',PF,p);}},'Edit'),sdcell('payroll_records',p,(st.full_name||'record')+' '+pml(PM)),msg);}
+function drawPay(){
+if(!PM)PM=pmk(new Date());
+var mi=h('input',{type:'month',class:'in'});mi.value=PM;mi.addEventListener('change',function(){if(mi.value){PM=mi.value;drawPay();}});
+var rows=(D.payroll_records||[]).filter(function(p){return pmk(p.period)===PM;});
+var tot={};rows.forEach(function(p){var c=p.currency||'NGN',o=tot[c]=tot[c]||{g:0,d:0,n:0,paid:0},g=Number(p.gross_amount)||0,d=Number(p.deductions)||0;o.g+=g;o.d+=d;o.n+=g-d;if(p.status==='paid')o.paid+=g-d;});
+var parts=[h('div',{class:'card'},h('h2',{},'Payroll'),h('p',{class:'muted'},'Only finance admins and super admins can see this page.'),h('label',{class:'fl'},'Month',mi),h('button',{class:'btn',type:'button',onclick:payGen},'Create payroll for this month')),
+h('div',{class:'card'},h('h3',{},pml(PM)),Object.keys(tot).length?Object.keys(tot).map(function(c){var o=tot[c];return h('div',{},h('p',{},'Gross: '+smoney(o.g,c)),h('p',{},'Deductions: '+smoney(o.d,c)),h('p',{class:'nm'},'Net pay: '+smoney(o.n,c)),h('p',{class:'muted'},'Paid so far: '+smoney(o.paid,c)+' - Still to pay: '+smoney(o.n-o.paid,c)));}):h('p',{class:'muted'},'No payroll records for this month.'))];
+if(D.payroll_records_err)parts.push(h('p',{class:'err'},D.payroll_records_err));
+rows.forEach(function(p){parts.push(payRow(p));});
+listEl.replaceChildren.apply(listEl,parts);}
 function drawTabs(){tabsEl.replaceChildren(h('div',{style:'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px'},vis().map(function(t){var n=(D[t[0]]||[]).filter(isNew).length;return h('button',{class:'btn'+(t[0]===cur?'':' alt'),onclick:function(){cur=t[0];flt='all';drawTabs();drawList();}},t[1]+(n?' ('+n+' new)':''));})));}
-function drawList(){if(cur==='reports'){drawReports();return;}if(cur==='finance_records'){drawFin();return;}if(cur==='overview'){drawOverview();return;}if(cur==='team'){drawTeam();return;}if(cur==='testimonies'){drawTest();return;}if(CT.indexOf(cur)>-1){drawContent();return;}var rows=D[cur]||[];var all=ST[cur].slice();rows.forEach(function(r){if(r.status&&all.indexOf(r.status)<0)all.push(r.status);});
+function drawList(){if(cur==='staff_members'){drawStaff();return;}if(cur==='payroll_records'){drawPay();return;}if(cur==='reports'){drawReports();return;}if(cur==='finance_records'){drawFin();return;}if(cur==='overview'){drawOverview();return;}if(cur==='team'){drawTeam();return;}if(cur==='testimonies'){drawTest();return;}if(CT.indexOf(cur)>-1){drawContent();return;}var rows=D[cur]||[];var all=ST[cur].slice();rows.forEach(function(r){if(r.status&&all.indexOf(r.status)<0)all.push(r.status);});
 var f=h('select',{class:'in'},[h('option',{value:'all'},'All statuses')].concat(all.map(function(s){return h('option',{value:s},s.replace(/_/g,' '));})));
 f.value=flt;f.addEventListener('change',function(){flt=f.value;drawList();});
 var shown=rows.filter(function(r){return flt==='all'||r.status===flt;});
