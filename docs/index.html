@@ -248,7 +248,7 @@ function(){var t=v('tt');
 if(t.length<10)return{error:'Please write a little more (at least 10 characters).'};
 if(t.length>8000)return{error:'Your testimony is too long (maximum 8000 characters).'};
 if(!ck('tp'))return{error:'Please tick the permission box to continue.'};
-return{body:{display_name:v('tn')||'Anonymous',attribution:v('ta')||null,testimony:t,permission_publish:true,status:'pending'}};
+var loc=v('ta'),tt=loc?t+'\n\n(From: '+loc+')':t;if(tt.length>8000)return{error:'Your testimony is too long (maximum 8000 characters).'};return{body:{display_name:v('tn')||'Anonymous',attribution:null,testimony:tt,permission_publish:true,status:'pending'}};
 },'testimonies',null,'Thank you for sharing! Our team will review your testimony.');}
 function fCtc(){
 formPage('Contact and invitations','Invite Apostle Oluwaseun Israel to your conference, seminar, church programme or convention, or send us a message.',
