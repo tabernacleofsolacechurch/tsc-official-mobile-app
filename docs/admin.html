@@ -56,8 +56,8 @@ app.replaceChildren(h('p',{class:'muted'},'Loading...'));
 rest('profiles?select=roles,active&id=eq.'+S.user.id).then(function(p){p=p&&p[0];
 if(!p||!p.active||!p.roles||!p.roles.length){S=null;save();showLogin('This account does not have dashboard access.');return;}
 ME=p;loadAll();}).catch(function(e){S=null;save();showLogin(e.message);});}
-var T=[['overview','Overview'],['prayer_requests','Prayer'],['members','Members'],['new_believer_requests','New believers'],['devotionals','Devotionals'],['programmes','Programmes'],['sermons','Sermons'],['testimonies','Testimonies'],['contact_enquiries','Enquiries'],['gallery_items','Gallery'],['counselling_requests','Counselling'],['finance_records','Finance'],['reports','Reports'],['branches','Branches'],['staff_members','Staff'],['payroll_records','Payroll'],['team','Team']];
-var OR={staff_members:'full_name.asc',payroll_records:'period.desc',branches:'name.asc',finance_records:'entry_date.desc',devotionals:'publish_date.desc',programmes:'start_at.desc',sermons:'preached_on.desc'};
+var T=[['overview','Overview'],['prayer_requests','Prayer'],['members','Members'],['new_believer_requests','New believers'],['devotionals','Devotionals'],['programmes','Programmes'],['sermons','Sermons'],['testimonies','Testimonies'],['contact_enquiries','Enquiries'],['gallery_items','Gallery'],['counselling_requests','Counselling'],['finance_records','Finance'],['reports','Reports'],['branches','Branches'],['staff_members','Staff'],['payroll_records','Payroll'],['trustees','Trustees'],['governance_records','Governance'],['team','Team']];
+var OR={trustees:'full_name.asc',governance_records:'meeting_date.desc.nullslast',staff_members:'full_name.asc',payroll_records:'period.desc',branches:'name.asc',finance_records:'entry_date.desc',devotionals:'publish_date.desc',programmes:'start_at.desc',sermons:'preached_on.desc'};
 var ST={counselling_requests:['new','assigned','scheduled','closed'],testimonies:['pending','published','rejected'],contact_enquiries:['new','contacted','closed'],prayer_requests:['new','received','assigned','followed_up','closed'],members:['new_registration','contacted','active'],new_believer_requests:['new','contacted','followed_up','closed']};
 function isNew(r){return r.status==='new'||r.status==='new_registration'||r.status==='pending';}
 function loadAll(){Promise.all(T.map(function(t){if(t[0]==='reports'||t[0]==='team'||t[0]==='overview')return Promise.resolve();return rest(t[0]+'?select=*&order='+(OR[t[0]]||'created_at.desc')+'&limit=300').then(function(r){D[t[0]]=r||[];D[t[0]+'_err']='';}).catch(function(e){D[t[0]]=[];D[t[0]+'_err']=e.message;});})).then(render);}
@@ -221,7 +221,7 @@ var PF=[['gross_amount','Gross amount','num',1],['deductions','Deductions','num'
 function recForm(tb,heading,spec,row){
 var els={},msg=h('p',{class:'err'});
 var kids=spec.map(function(f){var k=f[0],ty=f[2],el,v=row?row[k]:null;
-if(ty==='area'){el=h('textarea',{class:'in',rows:'3'});el.value=v||'';}
+if(ty==='area'){el=h('textarea',{class:'in',rows:String(f[4]||3)});el.value=v||'';}
 else if(ty==='sel'){el=h('select',{class:'in'},f[4].map(function(x){return h('option',{value:x},x.replace(/_/g,' '));}));el.value=v||f[4][0];}
 else if(ty==='num'){el=h('input',{type:'number',step:'0.01',min:'0',class:'in'});el.value=(v==null?'':String(v));}
 else if(ty==='date'){el=h('input',{type:'date',class:'in'});el.value=v?String(v).slice(0,10):'';}
@@ -231,6 +231,7 @@ var sb=h('button',{class:'btn',type:'button'},'Save');
 sb.addEventListener('click',function(){msg.textContent='';var o={};
 for(var i=0;i<spec.length;i++){var f=spec[i],k=f[0],ty=f[2],v=els[k].value.trim();
 if(f[3]&&!v){msg.textContent='Please fill in: '+f[1];return;}
+if(/_url$/.test(k)&&v&&!/^https?:\/\//i.test(v)){msg.textContent=f[1]+' must start with https://';return;}
 if(ty==='num'){if(v===''){o[k]=null;}else{var n=Number(v);if(!(n>=0)){msg.textContent=f[1]+' must be a number, zero or more.';return;}o[k]=n;}}
 else o[k]=(ty==='sel')?v:(v||null);}
 sb.disabled=true;sb.textContent='Saving...';
@@ -270,8 +271,43 @@ h('div',{class:'card'},h('h3',{},pml(PM)),Object.keys(tot).length?Object.keys(to
 if(D.payroll_records_err)parts.push(h('p',{class:'err'},D.payroll_records_err));
 rows.forEach(function(p){parts.push(payRow(p));});
 listEl.replaceChildren.apply(listEl,parts);}
+var TF=[['full_name','Full name','text',1],['trustee_role','Position','sel',1,['chairman','vice_chairman','secretary','treasurer','member']],['phone','Phone','text'],['email','Email','text'],['term_start','Term start','date'],['term_end','Term end','date'],['status','Status','sel',1,['active','former']],['notes','Notes','area']];
+var GF=[['record_type','Type','sel',1,['minutes','resolution','policy','other']],['title','Title','text',1],['meeting_date','Meeting or decision date','date'],['body','Content','area',0,12],['attachment_url','Link to a document (optional, must start with https://)','text'],['status','Status','sel',1,['draft','approved','archived']]];
+var GT='all';
+function gEsc(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function gdate(d){if(!d)return '';return new Date(String(d).slice(0,10)+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});}
+function gsafe(u){return /^https?:\/\//i.test(u||'')?u:'';}
+function gcap(t){return String(t||'').replace(/_/g,' ').replace(/^./,function(c){return c.toUpperCase();});}
+function gparas(t){return String(t||'').split(/\n+/).map(function(x){return x.trim()?h('p',{},x):null;});}
+function govPrint(r){
+var html='<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+gEsc(r.title)+'</title><style>body{font:16px/1.7 Georgia,serif;color:#111;padding:28px;max-width:720px;margin:auto}h1{font-size:22px;margin:0 0 4px}.m{color:#555;font-size:14px;margin-bottom:18px}hr{border:0;border-top:1px solid #bbb;margin:14px 0}</style></head><body><p class="m">Tabernacle of Solace Church</p><h1>'+gEsc(r.title)+'</h1><p class="m">'+gEsc([gcap(r.record_type),gdate(r.meeting_date),r.status].filter(Boolean).join(' - '))+'</p><hr><div>'+gEsc(r.body||'').replace(/\n/g,'<br>')+'</div><hr><p class="m">Printed '+gEsc(new Date().toLocaleDateString('en-GB'))+'</p></body></html>';
+var w=window.open('','_blank');if(!w){alert('Please allow pop-ups for this page, then try again.');return;}
+w.document.open();w.document.write(html);w.document.close();setTimeout(function(){w.focus();w.print();},400);}
+function drawTrustees(){
+var rows=D.trustees||[];
+var parts=[h('div',{class:'card'},h('h2',{},'Trustees'),h('p',{class:'muted'},'Only super admins can see this page.'),h('button',{class:'btn',type:'button',onclick:function(){recForm('trustees','Add trustee',TF,null);}},'Add trustee'))];
+if(D.trustees_err)parts.push(h('p',{class:'err'},D.trustees_err));
+if(!rows.length)parts.push(h('p',{class:'muted'},'No trustees recorded yet.'));
+rows.forEach(function(t){var term=[t.term_start?gdate(t.term_start):'',t.term_end?gdate(t.term_end):''].filter(Boolean).join(' to ');
+parts.push(h('div',{class:'card'},h('p',{class:'nm'},t.full_name),h('p',{class:'muted'},[gcap(t.trustee_role),t.status].filter(Boolean).join(' - ')),term&&h('p',{class:'muted'},'Term: '+term),t.phone&&h('p',{},t.phone),t.email&&h('p',{class:'muted'},t.email),t.notes&&h('p',{class:'muted'},t.notes),h('button',{class:'btn alt',type:'button',onclick:function(){recForm('trustees','Edit trustee',TF,t);}},'Edit'),sdcell('trustees',t,t.full_name)));});
+listEl.replaceChildren.apply(listEl,parts);}
+function drawGov(){
+var rows=D.governance_records||[];
+var f=h('select',{class:'in'},[h('option',{value:'all'},'All types')].concat(['minutes','resolution','policy','other'].map(function(x){return h('option',{value:x},gcap(x));})));
+f.value=GT;f.addEventListener('change',function(){GT=f.value;drawGov();});
+var shown=rows.filter(function(r){return GT==='all'||r.record_type===GT;});
+var parts=[h('div',{class:'card'},h('h2',{},'Governance'),h('p',{class:'muted'},'Minutes, resolutions and policies. Only super admins can see this page.'),h('button',{class:'btn',type:'button',onclick:function(){recForm('governance_records','Add record',GF,null);}},'Add record')),f];
+if(D.governance_records_err)parts.push(h('p',{class:'err'},D.governance_records_err));
+if(!shown.length)parts.push(h('p',{class:'muted'},'No records here yet.'));
+shown.forEach(function(r){
+var full=h('div',{style:'display:none;margin-top:8px'},gparas(r.body));
+var tg=h('button',{class:'btn alt',type:'button'},'Read in full');
+tg.addEventListener('click',function(){var o=full.style.display==='none';full.style.display=o?'block':'none';tg.textContent=o?'Hide':'Read in full';});
+var b=String(r.body||'');
+parts.push(h('div',{class:'card'},h('p',{class:'nm'},r.title),h('p',{class:'muted'},[gcap(r.record_type),gdate(r.meeting_date),r.status].filter(Boolean).join(' - ')),b&&h('p',{},b.length>220?b.slice(0,220)+'...':b),full,b.length>220&&tg,gsafe(r.attachment_url)&&h('a',{class:'btn alt',href:gsafe(r.attachment_url),target:'_blank',rel:'noopener'},'Open document'),h('button',{class:'btn alt',type:'button',onclick:function(){govPrint(r);}},'Print or save as PDF'),h('button',{class:'btn alt',type:'button',onclick:function(){recForm('governance_records','Edit record',GF,r);}},'Edit'),sdcell('governance_records',r,r.title)));});
+listEl.replaceChildren.apply(listEl,parts);}
 function drawTabs(){tabsEl.replaceChildren(h('div',{style:'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px'},vis().map(function(t){var n=(D[t[0]]||[]).filter(isNew).length;return h('button',{class:'btn'+(t[0]===cur?'':' alt'),onclick:function(){cur=t[0];flt='all';drawTabs();drawList();}},t[1]+(n?' ('+n+' new)':''));})));}
-function drawList(){if(cur==='staff_members'){drawStaff();return;}if(cur==='payroll_records'){drawPay();return;}if(cur==='reports'){drawReports();return;}if(cur==='finance_records'){drawFin();return;}if(cur==='overview'){drawOverview();return;}if(cur==='team'){drawTeam();return;}if(cur==='testimonies'){drawTest();return;}if(CT.indexOf(cur)>-1){drawContent();return;}var rows=D[cur]||[];var all=ST[cur].slice();rows.forEach(function(r){if(r.status&&all.indexOf(r.status)<0)all.push(r.status);});
+function drawList(){if(cur==='trustees'){drawTrustees();return;}if(cur==='governance_records'){drawGov();return;}if(cur==='staff_members'){drawStaff();return;}if(cur==='payroll_records'){drawPay();return;}if(cur==='reports'){drawReports();return;}if(cur==='finance_records'){drawFin();return;}if(cur==='overview'){drawOverview();return;}if(cur==='team'){drawTeam();return;}if(cur==='testimonies'){drawTest();return;}if(CT.indexOf(cur)>-1){drawContent();return;}var rows=D[cur]||[];var all=ST[cur].slice();rows.forEach(function(r){if(r.status&&all.indexOf(r.status)<0)all.push(r.status);});
 var f=h('select',{class:'in'},[h('option',{value:'all'},'All statuses')].concat(all.map(function(s){return h('option',{value:s},s.replace(/_/g,' '));})));
 f.value=flt;f.addEventListener('change',function(){flt=f.value;drawList();});
 var shown=rows.filter(function(r){return flt==='all'||r.status===flt;});
