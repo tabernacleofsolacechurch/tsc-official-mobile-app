@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1B2A4A">
+<title>TSC Branch Report</title>
+<style>
+:root{--navy:#1B2A4A;--navy2:#24365c;--gold:#D4AF37;--ala:#F7F9FA}
+*{box-sizing:border-box;margin:0}
+body{background:var(--navy);color:var(--ala);font:16px/1.6 system-ui,sans-serif;padding-bottom:40px}
+header{padding:16px;text-align:center}
+header img{height:70px;background:#fff;padding:5px;border-radius:12px}
+header h1{color:var(--gold);font-size:19px;margin-top:6px}
+header p{font-size:13px;opacity:.75}
+main{padding:10px 16px;max-width:680px;margin:auto}
+.card{background:var(--navy2);border:1px solid #3a4d78;border-radius:14px;padding:16px;margin-bottom:14px}
+.card h2,.card h3{color:var(--gold);margin-bottom:6px}
+.muted{opacity:.75;font-size:14px}
+.btn{display:inline-block;background:var(--gold);color:var(--navy);font-weight:700;border:0;border-radius:10px;padding:10px 16px;margin:6px 8px 0 0;font-size:15px}
+.btn.alt{background:transparent;color:var(--gold);border:1px solid var(--gold)}
+.fl{display:block;margin:12px 0 4px;font-size:14px}
+.in{width:100%;padding:11px;border-radius:10px;border:1px solid #3a4d78;background:#12203b;color:var(--ala);font:inherit}
+.err{color:#ff9a9a;margin:10px 0}
+.ok{color:#9be6a6;margin:10px 0}
+.nm{font-size:18px;font-weight:700;color:var(--gold)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+</style></head>
+<body>
+<header><img src="tsc-logo.png" alt="TSC"><h1>Branch Report</h1><p>Monthly report to headquarters</p></header>
+<main id="app"></main>
+<script>
+var BASE='https://kniksxocjsuqghydipmg.supabase.co';
+var KEY='sb_publishable_d_CZpD5xT8TPeg10c07Jog_QoqJ_qan';
+var app=document.getElementById('app');
+var SES=null,BR=[];
+function h(t,a){var e=document.createElement(t);a=a||{};for(var k in a){if(k==='class')e.className=a[k];else if(k.indexOf('on')===0)e.addEventListener(k.slice(2),a[k]);else e.setAttribute(k,a[k]);}
+for(var i=2;i<arguments.length;i++){[].concat(arguments[i]).forEach(function(c){if(c==null||c===false||c==='')return;e.append(c.nodeType?c:document.createTextNode(String(c)));});}return e;}
+function rpc(name,body){return fetch(BASE+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j&&j.message)||('Request failed ('+r.status+')'));return j;});});}
+function say(t){app.replaceChildren(h('p',{class:'muted'},t));}
+function pad(n){return String(n).padStart(2,'0');}
+function lbl(k){return new Date(+k.slice(0,4),+k.slice(5,7)-1,1).toLocaleString('en-GB',{month:'long',year:'numeric'});}
+function money(n,c){return (c||'NGN')+' '+Number(n||0).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function prevMonth(){var d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);return d.getFullYear()+'-'+pad(d.getMonth()+1);}
+function start(){say('Loading...');
+fetch(BASE+'/rest/v1/branches?select=id,name&status=eq.published&order=name.asc',{headers:{apikey:KEY}}).then(function(r){if(!r.ok)throw new Error('Could not load the branches ('+r.status+')');return r.json();}).then(function(rows){BR=rows||[];loginScreen('');}).catch(function(e){app.replaceChildren(h('div',{class:'card'},h('p',{class:'err'},e.message),h('button',{class:'btn',type:'button',onclick:start},'Try again')));});}
+function loginScreen(msg){
+if(!BR.length){app.replaceChildren(h('div',{class:'card'},h('p',{},'No branches are listed yet. Please contact headquarters.')));return;}
+var sel=h('select',{class:'in'},BR.map(function(b){return h('option',{value:b.id},b.name);}));
+var pin=h('input',{type:'password',inputmode:'numeric',maxlength:'6',autocomplete:'off',class:'in',placeholder:'6-digit PIN'});
+var err=h('p',{class:'err'},msg||'');
+var b=h('button',{class:'btn',type:'button'},'Sign in');
+function go(){err.textContent='';var p=pin.value.trim();
+if(!/^[0-9]{6}$/.test(p)){err.textContent='Please enter your 6-digit PIN.';return;}
+b.disabled=true;b.textContent='Checking...';
+rpc('branch_report_login',{p_branch_id:sel.value,p_pin:p}).then(function(r){b.disabled=false;b.textContent='Sign in';
+if(!r.ok){err.textContent=r.error||'Could not sign in.';return;}
+SES={id:sel.value,pin:p,name:r.branch_name,reports:r.reports||[]};dash(null,'');}).catch(function(e){b.disabled=false;b.textContent='Sign in';err.textContent=e.message;});}
+b.addEventListener('click',go);pin.addEventListener('keydown',function(e){if(e.key==='Enter')go();});
+app.replaceChildren(h('div',{class:'card'},h('h2',{},'Branch sign in'),h('p',{class:'muted'},'Choose your branch and enter the PIN that headquarters gave you.'),h('label',{class:'fl'},'Branch',sel),h('label',{class:'fl'},'PIN',pin),err,b));}
+function dash(pf,flash){
+var f={};
+function num(id,label,step){var el=h('input',{type:'number',min:'0',step:step||'1',inputmode:'decimal',class:'in'});el.value=(pf&&pf[id]!=null)?String(pf[id]):'';f[id]=el;return h('label',{class:'fl'},label,el);}
+var per=h('input',{type:'month',class:'in'});per.value=pf?String(pf.period).slice(0,7):prevMonth();
+var cur=h('select',{class:'in'},['NGN','USD','GBP','EUR'].map(function(x){return h('option',{value:x},x);}));cur.value=(pf&&pf.currency)||'NGN';
+var hi=h('textarea',{class:'in',rows:'4',placeholder:'What went well this month?'});hi.value=(pf&&pf.highlights)||'';
+var ch=h('textarea',{class:'in',rows:'4',placeholder:'Problems, needs and prayer points'});ch.value=(pf&&pf.challenges)||'';
+var by=h('input',{type:'text',class:'in',placeholder:'Your name'});by.value=(pf&&pf.submitted_by)||'';
+var msg=h('p',{class:'err'}),ok=h('p',{class:'ok'},flash||'');
+var sb=h('button',{class:'btn',type:'button'},'Submit report');
+var counts=['sunday_attendance','midweek_attendance','first_timers','new_converts','baptisms'],money_=['tithes','offerings','other_income','total_expenses','remitted_to_hq'];
+sb.addEventListener('click',function(){msg.textContent='';ok.textContent='';
+if(!per.value){msg.textContent='Please choose the month.';return;}
+if(by.value.trim().length<2){msg.textContent='Please enter your name.';return;}
+var rep={period:per.value+'-01',currency:cur.value,highlights:hi.value.trim(),challenges:ch.value.trim(),submitted_by:by.value.trim()};
+for(var i=0;i<counts.length;i++){var v=f[counts[i]].value.trim(),n=v===''?0:Number(v);if(!(n>=0)||Math.floor(n)!==n){msg.textContent='Attendance figures must be whole numbers, zero or more.';return;}rep[counts[i]]=n;}
+for(var j=0;j<money_.length;j++){var w=f[money_[j]].value.trim(),m=w===''?0:Number(w);if(!(m>=0)){msg.textContent='Money amounts must be zero or more.';return;}rep[money_[j]]=m;}
+sb.disabled=true;sb.textContent='Sending...';
+rpc('branch_report_submit',{p_branch_id:SES.id,p_pin:SES.pin,p_report:rep}).then(function(r){
+if(!r.ok){sb.disabled=false;sb.textContent='Submit report';msg.textContent=r.error||'Could not send the report.';return;}
+return rpc('branch_report_login',{p_branch_id:SES.id,p_pin:SES.pin}).then(function(l){if(l.ok)SES.reports=l.reports||[];dash(null,'Report submitted. Headquarters will review it.');window.scrollTo(0,0);});
+}).catch(function(e){sb.disabled=false;sb.textContent='Submit report';msg.textContent=e.message;});});
+var hist=(SES.reports||[]).map(function(r){var inc=Number(r.tithes)+Number(r.offerings)+Number(r.other_income);
+return h('div',{class:'card'},h('p',{class:'nm'},lbl(String(r.period).slice(0,7))),h('p',{class:'muted'},r.status==='approved'?'Approved by headquarters':'Waiting for approval'),
+h('p',{},'Sunday '+r.sunday_attendance+' - Midweek '+r.midweek_attendance+' - First-timers '+r.first_timers),
+h('p',{},'Income '+money(inc,r.currency)+' - Expenses '+money(r.total_expenses,r.currency)),
+h('p',{},'Sent to headquarters: '+money(r.remitted_to_hq,r.currency)),
+r.status!=='approved'&&h('button',{class:'btn alt',type:'button',onclick:function(){dash(r,'');window.scrollTo(0,0);}},'Edit this report'));});
+app.replaceChildren(
+h('div',{class:'card'},h('h2',{},SES.name),h('p',{class:'muted'},'Signed in. Send your report for the month below.'),h('button',{class:'btn alt',type:'button',onclick:function(){SES=null;loginScreen('');}},'Sign out')),
+h('div',{class:'card'},h('h3',{},pf?'Edit report':'New monthly report'),ok,
+h('label',{class:'fl'},'Month',per),
+h('h3',{style:'margin-top:16px'},'Attendance'),
+num('sunday_attendance','Average Sunday attendance'),num('midweek_attendance','Average midweek attendance'),num('first_timers','First-time visitors'),num('new_converts','New converts'),num('baptisms','Baptisms'),
+h('h3',{style:'margin-top:16px'},'Finance'),
+h('label',{class:'fl'},'Currency',cur),
+num('tithes','Tithes received','0.01'),num('offerings','Offerings received','0.01'),num('other_income','Other income','0.01'),num('total_expenses','Total expenses','0.01'),num('remitted_to_hq','Amount sent to headquarters','0.01'),
+h('h3',{style:'margin-top:16px'},'Notes'),
+h('label',{class:'fl'},'Highlights',hi),h('label',{class:'fl'},'Challenges and prayer points',ch),
+h('label',{class:'fl'},'Submitted by',by),msg,sb),
+hist.length?h('h3',{style:'color:#D4AF37;margin:6px 2px 8px'},'Your recent reports'):null,hist);}
+start();
+</script></body></html>
