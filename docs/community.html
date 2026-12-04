@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1B2A4A">
+<title>TSC Community</title>
+<style>
+:root{--navy:#1B2A4A;--navy2:#24365c;--gold:#D4AF37;--ala:#F7F9FA}
+*{box-sizing:border-box;margin:0}
+body{background:var(--navy);color:var(--ala);font:16px/1.6 system-ui,sans-serif;padding-bottom:84px}
+header{padding:16px 16px 6px;text-align:center}
+header img{height:64px;background:#fff;padding:5px;border-radius:12px}
+header h1{color:var(--gold);font-size:19px;letter-spacing:1px;margin-top:6px}
+header p{font-size:12px;opacity:.8;letter-spacing:.5px}
+main{padding:10px 16px;max-width:680px;margin:auto}
+.card{background:var(--navy2);border:1px solid #3a4d78;border-radius:14px;padding:16px;margin-bottom:14px}
+.card h2,.card h3{color:var(--gold);margin-bottom:6px}
+.muted{opacity:.75;font-size:14px}
+.btn{display:inline-block;background:var(--gold);color:var(--navy);font-weight:700;border:0;border-radius:10px;padding:10px 16px;margin:6px 8px 0 0;font-size:15px;text-decoration:none}
+.btn.alt{background:transparent;color:var(--gold);border:1px solid var(--gold)}
+.fl{display:block;margin:12px 0 4px;font-size:14px}
+.in{width:100%;padding:11px;border-radius:10px;border:1px solid #3a4d78;background:#12203b;color:var(--ala);font:inherit}
+.err{color:#ff9a9a;margin:10px 0}
+.ok{color:#9be6a6;margin:10px 0}
+.ck{display:flex;gap:10px;align-items:flex-start;margin:12px 0;font-size:15px}
+.ck input{margin-top:6px}
+.seg{display:flex;gap:8px;margin-bottom:6px}
+.seg button{flex:1}
+.nm{font-size:18px;font-weight:700;color:var(--gold)}
+.rule{max-height:260px;overflow:auto;background:#12203b;border-radius:10px;padding:12px;margin:8px 0}
+.banner{border-radius:10px;padding:10px 12px;margin-bottom:12px;background:#4a3b12;border:1px solid var(--gold)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#12203b;border-top:1px solid #3a4d78;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:0;color:var(--ala);opacity:.65;padding:14px 4px;font-size:13px}
+nav button.on{color:var(--gold);opacity:1;font-weight:700}
+</style></head>
+<body>
+<header><img src="tsc-logo.png" alt="TSC"><h1>TSC COMMUNITY</h1><p>ONE FAITH. DIFFERENT VOICES. GROWING TOGETHER IN THE WORD.</p></header>
+<main id="app"></main>
+<nav id="nav" style="display:none"></nav>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+var SB_URL='https://kniksxocjsuqghydipmg.supabase.co';
+var SB_KEY='sb_publishable_d_CZpD5xT8TPeg10c07Jog_QoqJ_qan';
+var app=document.getElementById('app'),nav=document.getElementById('nav');
+var ST={user:null,profile:null,rule:null,cats:[]},MODE='signin',TAB='home',RECOVERY=false,sb=null;
+function h(t,a){var e=document.createElement(t);a=a||{};for(var k in a){if(k==='class')e.className=a[k];else if(k.indexOf('on')===0)e.addEventListener(k.slice(2),a[k]);else e.setAttribute(k,a[k]);}
+for(var i=2;i<arguments.length;i++){[].concat(arguments[i]).forEach(function(c){if(c==null||c===false||c==='')return;e.append(c.nodeType?c:document.createTextNode(String(c)));});}return e;}
+function say(t){app.replaceChildren(h('p',{class:'muted'},t));}
+function paras(t){return String(t||'').split(/\n+/).map(function(x){return x.trim()?h('p',{style:'margin-bottom:8px'},x):null;});}
+function fatal(e){nav.style.display='none';app.replaceChildren(h('div',{class:'card'},h('p',{class:'err'},'Something went wrong: '+((e&&e.message)||e)),h('button',{class:'btn',type:'button',onclick:route},'Try again')));}
+function navShow(on){nav.style.display=on?'flex':'none';if(!on)return;
+nav.replaceChildren.apply(nav,[['home','Home'],['rules','Guidelines'],['me','My profile']].map(function(t){return h('button',{class:TAB===t[0]?'on':'',onclick:function(){TAB=t[0];navShow(true);go();}},t[1]);}));}
+function norm(v){return String(v||'').trim().toLowerCase().replace(/^@/,'');}
+function bannerFor(p){if(p.status==='suspended'&&p.suspended_until&&new Date(p.suspended_until)>new Date())return h('div',{class:'banner'},'Your community posting is paused until '+new Date(p.suspended_until).toLocaleString('en-GB')+'. You can still read.');if(p.can_post===false)return h('div',{class:'banner'},'Your posting privileges have been removed by the moderators. Contact headquarters if you think this is a mistake.');return null;}
+function init(){
+if(!window.supabase||!window.supabase.createClient){app.replaceChildren(h('div',{class:'card'},h('p',{class:'err'},'The community could not load. Please check your internet connection and reload the page.')));return;}
+sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{storageKey:'tsc-community-auth',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+sb.auth.onAuthStateChange(function(ev,session){setTimeout(function(){
+if(ev==='PASSWORD_RECOVERY'){RECOVERY=true;recovery();return;}
+var u=session?session.user:null;
+if((u&&u.id)!==(ST.user&&ST.user.id)){ST.user=u;ST.profile=null;if(!RECOVERY)route();}},0);});
+say('Loading...');
+sb.auth.getSession().then(function(r){ST.user=(r.data&&r.data.session)?r.data.session.user:null;if(!RECOVERY)route();}).catch(fatal);}
+function route(){
+if(RECOVERY)return;
+if(!ST.user){navShow(false);welcome();return;}
+say('Loading...');
+Promise.all([sb.from('community_profiles').select('*').eq('user_id',ST.user.id).maybeSingle(),sb.from('community_guidelines').select('*').order('version',{ascending:false}).limit(1).maybeSingle()]).then(function(r){
+if(r[0].error)throw r[0].error;if(r[1].error)throw r[1].error;
+ST.profile=r[0].data;ST.rule=r[1].data;
+if(!ST.profile){navShow(false);setup();return;}
+if(ST.profile.status==='banned'){navShow(false);blocked();return;}
+if(ST.rule&&ST.profile.guidelines_version!==ST.rule.version){navShow(false);gate();return;}
+navShow(true);go();}).catch(fatal);}
+function go(){if(TAB==='rules')rulesPage();else if(TAB==='me')profilePage();else homePage();}
+function welcome(){
+var sg=MODE==='signup';
+var em=h('input',{type:'email',class:'in',autocomplete:'email'});
+var pw=h('input',{type:'password',class:'in',autocomplete:sg?'new-password':'current-password'});
+var pw2=h('input',{type:'password',class:'in',autocomplete:'new-password'});
+var msg=h('p',{class:'err'}),good=h('p',{class:'ok'});
+var go_=h('button',{class:'btn',type:'button'},sg?'Create my account':'Continue');
+function seg(m,l){return h('button',{class:'btn'+(MODE===m?'':' alt'),type:'button',onclick:function(){MODE=m;welcome();}},l);}
+go_.addEventListener('click',function(){msg.textContent='';good.textContent='';
+var e=em.value.trim(),p=pw.value;
+if(!/^\S+@\S+\.\S+$/.test(e)){msg.textContent='Please enter a valid email address.';return;}
+if(p.length<8){msg.textContent='Your password must be at least 8 characters.';return;}
+if(sg&&p!==pw2.value){msg.textContent='The two passwords do not match.';return;}
+go_.disabled=true;
+var req=sg?sb.auth.signUp({email:e,password:p,options:{emailRedirectTo:location.origin+location.pathname}}):sb.auth.signInWithPassword({email:e,password:p});
+req.then(function(r){go_.disabled=false;
+if(r.error){msg.textContent=r.error.message;return;}
+if(r.data&&r.data.session){ST.user=r.data.user;route();return;}
+if(sg){good.textContent='Almost there. We sent a link to '+e+'. Open it to confirm your email, then come back here and sign in.';}
+}).catch(function(x){go_.disabled=false;msg.textContent=x.message;});});
+var forgot=h('button',{class:'btn alt',type:'button',onclick:function(){var e=em.value.trim();msg.textContent='';good.textContent='';
+if(!/^\S+@\S+\.\S+$/.test(e)){msg.textContent='Type your email above first, then tap this again.';return;}
+sb.auth.resetPasswordForEmail(e,{redirectTo:location.origin+location.pathname}).then(function(r){if(r.error)msg.textContent=r.error.message;else good.textContent='If that email has an account, a reset link is on its way.';});}},'Forgot password');
+app.replaceChildren(h('div',{class:'card'},h('h2',{},'Welcome to TSC Community'),h('p',{class:'muted'},'A place for believers everywhere to discuss the Word, ask questions and grow together.'),
+h('div',{class:'seg'},seg('signin','Sign in'),seg('signup','Join')),
+h('label',{class:'fl'},'Email',em),h('label',{class:'fl'},'Password',pw),sg&&h('label',{class:'fl'},'Confirm password',pw2),msg,good,go_,!sg&&forgot));}
+function recovery(){
+var pw=h('input',{type:'password',class:'in',autocomplete:'new-password'}),msg=h('p',{class:'err'}),b=h('button',{class:'btn',type:'button'},'Save new password');
+b.addEventListener('click',function(){msg.textContent='';if(pw.value.length<8){msg.textContent='Your password must be at least 8 characters.';return;}
+sb.auth.updateUser({password:pw.value}).then(function(r){if(r.error){msg.textContent=r.error.message;return;}RECOVERY=false;route();});});
+app.replaceChildren(h('div',{class:'card'},h('h2',{},'Choose a new password'),h('label',{class:'fl'},'New password',pw),msg,b));}
+function ruleBox(){return ST.rule?h('div',{class:'rule'},paras(ST.rule.body)):h('p',{class:'muted'},'The guidelines are not available right now.');}
+function setup(){
+var un=h('input',{type:'text',class:'in',autocomplete:'off',maxlength:'20',placeholder:'for example grace_ade'}),hint=h('p',{class:'muted'},'3 to 20 letters, numbers or underscores.');
+var dn=h('input',{type:'text',class:'in',maxlength:'60',placeholder:'Your name as others will see it'});
+var bio=h('textarea',{class:'in',rows:'3',maxlength:'300',placeholder:'A short introduction (optional)'});
+var loc=h('input',{type:'text',class:'in',maxlength:'80',placeholder:'City or country (optional)'});
+var ck=h('input',{type:'checkbox'}),msg=h('p',{class:'err'}),b=h('button',{class:'btn',type:'button'},'Join the community'),t=null,avail=null;
+un.addEventListener('input',function(){clearTimeout(t);avail=null;var v=norm(un.value);un.value=v;
+if(!/^[a-z0-9_]{3,20}$/.test(v)){hint.textContent='3 to 20 letters, numbers or underscores.';return;}
+hint.textContent='Checking...';
+t=setTimeout(function(){sb.rpc('community_username_available',{p_username:v}).then(function(r){if(un.value!==v)return;avail=(r.data===true);hint.textContent=avail?'@'+v+' is available.':'Sorry, that username is taken.';});},350);});
+b.addEventListener('click',function(){msg.textContent='';var v=norm(un.value),d=dn.value.trim();
+if(!/^[a-z0-9_]{3,20}$/.test(v)){msg.textContent='Please choose a valid username.';return;}
+if(avail===false){msg.textContent='That username is taken. Please choose another.';return;}
+if(d.length<2){msg.textContent='Please enter your name (at least 2 characters).';return;}
+if(!ck.checked){msg.textContent='Please tick the box to accept the Community Guidelines.';return;}
+b.disabled=true;b.textContent='Saving...';
+sb.from('community_profiles').insert({user_id:ST.user.id,username:v,display_name:d,bio:bio.value.trim()||null,location:loc.value.trim()||null,guidelines_accepted_at:new Date().toISOString()}).then(function(r){
+b.disabled=false;b.textContent='Join the community';
+if(r.error){msg.textContent=(r.error.code==='23505')?'That username is taken. Please choose another.':r.error.message;return;}
+route();}).catch(function(e){b.disabled=false;b.textContent='Join the community';msg.textContent=e.message;});});
+app.replaceChildren(h('div',{class:'card'},h('h2',{},'Set up your profile'),h('p',{class:'muted'},'Signed in as '+ST.user.email+'. Your email stays private.'),
+h('label',{class:'fl'},'Username',un),hint,h('label',{class:'fl'},'Display name',dn),h('label',{class:'fl'},'About you',bio),h('label',{class:'fl'},'Location',loc),
+h('h3',{style:'margin-top:16px'},'Community Guidelines'),ruleBox(),
+h('label',{class:'ck'},ck,'I have read and accept the Community Guidelines.'),msg,b,h('button',{class:'btn alt',type:'button',onclick:out},'Sign out')));}
+function gate(){
+var ck=h('input',{type:'checkbox'}),msg=h('p',{class:'err'}),b=h('button',{class:'btn',type:'button'},'Accept and continue');
+b.addEventListener('click',function(){msg.textContent='';if(!ck.checked){msg.textContent='Please tick the box to continue.';return;}
+b.disabled=true;
+sb.from('community_profiles').update({guidelines_accepted_at:new Date().toISOString()}).eq('user_id',ST.user.id).then(function(r){b.disabled=false;if(r.error){msg.textContent=r.error.message;return;}route();});});
+app.replaceChildren(h('div',{class:'card'},h('h2',{},ST.profile.guidelines_version?'The guidelines have been updated':'Please accept the guidelines'),h('p',{class:'muted'},'Version '+(ST.rule?ST.rule.version:'')),ruleBox(),h('label',{class:'ck'},ck,'I have read and accept the Community Guidelines.'),msg,b,h('button',{class:'btn alt',type:'button',onclick:out},'Sign out')));}
+function blocked(){app.replaceChildren(h('div',{class:'card'},h('h2',{},'Account unavailable'),h('p',{},'This community account has been removed by the moderators. If you believe this is a mistake, please contact TSC headquarters.'),h('button',{class:'btn alt',type:'button',onclick:out},'Sign out')));}
+function out(){sb.auth.signOut().then(function(){ST.user=null;ST.profile=null;TAB='home';route();});}
+function homePage(){
+var p=ST.profile;
+sb.from('community_categories').select('id,name,description,sort_order').eq('active',true).order('sort_order').then(function(r){
+var cats=r.data||[];
+app.replaceChildren(bannerFor(p),
+h('div',{class:'card'},h('h2',{},'Welcome, '+p.display_name),h('p',{class:'muted'},'@'+p.username),h('p',{},'One Faith. Different Voices. Growing Together in the Word.')),
+h('div',{class:'card'},h('h3',{},'Discussion topics'),h('p',{class:'muted'},'These are the categories members will use to share and discuss.'),cats.map(function(c){return h('p',{},'- '+c.name);})),
+h('div',{class:'card'},h('h3',{},'What is coming'),h('p',{class:'muted'},'The Discussion Forum, Bible Study, Questions and Answers and Live Chat are being opened in stages. You are set up and ready for them.')),
+h('div',{class:'card'},h('h3',{},'Testimonies'),h('p',{class:'muted'},'Share what God has done in the TSC app.'),h('a',{class:'btn alt',href:'index.html#test'},'Open testimonies')));
+}).catch(fatal);}
+function rulesPage(){
+app.replaceChildren(h('div',{class:'card'},h('h2',{},'Community Guidelines'),ST.rule&&h('p',{class:'muted'},'Version '+ST.rule.version+(ST.profile.guidelines_accepted_at?' - accepted '+new Date(ST.profile.guidelines_accepted_at).toLocaleDateString('en-GB'):'')),ruleBox()));}
+function profilePage(){
+var p=ST.profile;
+var dn=h('input',{type:'text',class:'in',maxlength:'60'});dn.value=p.display_name;
+var bio=h('textarea',{class:'in',rows:'3',maxlength:'300'});bio.value=p.bio||'';
+var loc=h('input',{type:'text',class:'in',maxlength:'80'});loc.value=p.location||'';
+function box(v,txt){var c=h('input',{type:'checkbox'});c.checked=!!v;return {c:c,l:h('label',{class:'ck'},c,txt)};}
+var sl=box(p.show_location,'Show my location on my profile'),sd=box(p.show_in_directory,'List me in the member directory'),am=box(p.allow_mentions,'Allow other members to @mention me');
+var msg=h('p',{class:'err'}),good=h('p',{class:'ok'}),b=h('button',{class:'btn',type:'button'},'Save profile');
+b.addEventListener('click',function(){msg.textContent='';good.textContent='';var d=dn.value.trim();
+if(d.length<2){msg.textContent='Please enter your name (at least 2 characters).';return;}
+b.disabled=true;
+sb.from('community_profiles').update({display_name:d,bio:bio.value.trim()||null,location:loc.value.trim()||null,show_location:sl.c.checked,show_in_directory:sd.c.checked,allow_mentions:am.c.checked}).eq('user_id',ST.user.id).select().maybeSingle().then(function(r){
+b.disabled=false;if(r.error){msg.textContent=r.error.message;return;}
+if(r.data)ST.profile=r.data;good.textContent='Profile saved.';});});
+app.replaceChildren(bannerFor(p),h('div',{class:'card'},h('h2',{},'My profile'),h('p',{class:'muted'},'@'+p.username+' (your username cannot be changed). Joined '+new Date(p.created_at).toLocaleDateString('en-GB')+'.'),
+h('label',{class:'fl'},'Display name',dn),h('label',{class:'fl'},'About you',bio),h('label',{class:'fl'},'Location',loc),sl.l,sd.l,am.l,msg,good,b),
+h('div',{class:'card'},h('p',{class:'muted'},'Signed in as '+ST.user.email+'. Your email, phone number and private details are never shown to other members.'),h('button',{class:'btn alt',type:'button',onclick:out},'Sign out')));}
+init();
+</script></body></html>
