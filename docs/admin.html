@@ -56,20 +56,20 @@ app.replaceChildren(h('p',{class:'muted'},'Loading...'));
 rest('profiles?select=roles,active&id=eq.'+S.user.id).then(function(p){p=p&&p[0];
 if(!p||!p.active||!p.roles||!p.roles.length){S=null;save();showLogin('This account does not have dashboard access.');return;}
 ME=p;loadAll();}).catch(function(e){S=null;save();showLogin(e.message);});}
-var T=[['overview','Overview'],['prayer_requests','Prayer'],['members','Members'],['new_believer_requests','New believers'],['devotionals','Devotionals'],['programmes','Programmes'],['sermons','Sermons'],['testimonies','Testimonies'],['contact_enquiries','Enquiries'],['gallery_items','Gallery'],['counselling_requests','Counselling'],['finance_records','Finance'],['reports','Reports'],['branches','Branches'],['staff_members','Staff'],['payroll_records','Payroll'],['trustees','Trustees'],['governance_records','Governance'],['branch_reports','Branch reports'],['team','Team']];
+var T=[['overview','Overview'],['prayer_requests','Prayer'],['members','Members'],['new_believer_requests','New believers'],['devotionals','Devotionals'],['programmes','Programmes'],['sermons','Sermons'],['testimonies','Testimonies'],['contact_enquiries','Enquiries'],['gallery_items','Gallery'],['counselling_requests','Counselling'],['finance_records','Finance'],['reports','Reports'],['branches','Branches'],['staff_members','Staff'],['payroll_records','Payroll'],['trustees','Trustees'],['governance_records','Governance'],['branch_reports','Branch reports'],['community','Community'],['team','Team']];
 var OR={branch_reports:'period.desc',trustees:'full_name.asc',governance_records:'meeting_date.desc.nullslast',staff_members:'full_name.asc',payroll_records:'period.desc',branches:'name.asc',finance_records:'entry_date.desc',devotionals:'publish_date.desc',programmes:'start_at.desc',sermons:'preached_on.desc'};
 var ST={counselling_requests:['new','assigned','scheduled','closed'],testimonies:['pending','published','rejected'],contact_enquiries:['new','contacted','closed'],prayer_requests:['new','received','assigned','followed_up','closed'],members:['new_registration','contacted','active'],new_believer_requests:['new','contacted','followed_up','closed']};
 function isNew(r){return r.status==='new'||r.status==='new_registration'||r.status==='pending';}
-function loadAll(){Promise.all(T.map(function(t){if(t[0]==='reports'||t[0]==='team'||t[0]==='overview')return Promise.resolve();return rest(t[0]+'?select=*&order='+(OR[t[0]]||'created_at.desc')+'&limit=300').then(function(r){D[t[0]]=r||[];D[t[0]+'_err']='';}).catch(function(e){D[t[0]]=[];D[t[0]+'_err']=e.message;});})).then(render);}
+function loadAll(){Promise.all(T.map(function(t){if(t[0]==='reports'||t[0]==='team'||t[0]==='overview'||t[0]==='community')return Promise.resolve();return rest(t[0]+'?select=*&order='+(OR[t[0]]||'created_at.desc')+'&limit=300').then(function(r){D[t[0]]=r||[];D[t[0]+'_err']='';}).catch(function(e){D[t[0]]=[];D[t[0]+'_err']=e.message;});})).then(function(){render();cmBadge();});}
 var tabsEl=h('div',{}),listEl=h('div',{});
 function out(){S=null;save();showLogin();}
 function render(){if(!canSee(cur)){var v0=vis()[0];if(v0)cur=v0[0];}app.replaceChildren(
 h('div',{class:'card'},h('p',{class:'muted'},'Signed in as '+S.user.email+' ('+ME.roles.join(', ')+')'),h('button',{class:'btn alt',onclick:out},'Sign out'),h('button',{class:'btn alt',onclick:loadAll},'Refresh')),tabsEl,listEl);drawTabs();drawList();}
-var TV={prayer_requests:['pastoral_admin'],members:['pastoral_admin'],new_believer_requests:['pastoral_admin'],counselling_requests:['pastoral_admin'],contact_enquiries:['pastoral_admin','events_admin'],testimonies:['pastoral_admin','content_editor'],devotionals:['content_editor'],sermons:['content_editor'],programmes:['content_editor','events_admin'],gallery_items:['content_editor','events_admin'],finance_records:['finance_admin'],staff_members:['finance_admin'],payroll_records:['finance_admin'],branch_reports:['finance_admin'],team:[],overview:['pastoral_admin','content_editor','events_admin','finance_admin']};
+var TV={prayer_requests:['pastoral_admin'],members:['pastoral_admin'],new_believer_requests:['pastoral_admin'],counselling_requests:['pastoral_admin'],contact_enquiries:['pastoral_admin','events_admin'],testimonies:['pastoral_admin','content_editor'],devotionals:['content_editor'],sermons:['content_editor'],programmes:['content_editor','events_admin'],gallery_items:['content_editor','events_admin'],finance_records:['finance_admin'],staff_members:['finance_admin'],payroll_records:['finance_admin'],branch_reports:['finance_admin'],community:['community_admin','community_moderator'],team:[],overview:['pastoral_admin','content_editor','events_admin','finance_admin']};
 function canSee(k){var r=(ME&&ME.roles)||[];if(r.indexOf('super_admin')>-1)return true;return (TV[k]||[]).some(function(x){return r.indexOf(x)>-1;});}
 function vis(){return T.filter(function(t){return canSee(t[0]);});}
-var RL=[['super_admin','Super admin (everything)'],['pastoral_admin','Pastoral: prayer, members, new believers, counselling'],['content_editor','Content: devotionals, sermons, gallery, testimonies'],['events_admin','Events: programmes, gallery, enquiries'],['finance_admin','Finance (coming soon)']];
-var TEAM=null,TERR='';
+var RL=[['super_admin','Super admin (everything)'],['pastoral_admin','Pastoral: prayer, members, new believers, counselling'],['content_editor','Content: devotionals, sermons, gallery, testimonies'],['events_admin','Events: programmes, gallery, enquiries'],['community_admin','Community: full control (reports, members, topics, guidelines, announcements)'],['community_moderator','Community: review reports and restrict members'],['finance_admin','Finance (coming soon)']];
+var TEAM=null,TERR='',CS={sub:'reports',q:''};
 function loadTeam(){rest('rpc/admin_list_staff',{method:'POST',body:'{}'}).then(function(r){TEAM=r||[];TERR='';drawTeam();}).catch(function(e){TEAM=[];TERR=e.message;drawTeam();});}
 function staffCard(s,adding){
 var em=h('input',{type:'email',class:'in',placeholder:'Email of their login'});em.value=s.email||'';if(!adding)em.setAttribute('readonly','');
@@ -376,7 +376,7 @@ list.forEach(function(b){var p=BRP[b.id],locked=p&&p.locked_until&&new Date(p.lo
 parts.push(h('div',{class:'card'},h('p',{class:'nm'},b.name),h('p',{class:'muted'},b.status==='published'?'Listed in the app':'Not listed yet (status: '+b.status+'). A branch must be published to sign in.'),h('p',{},p?'PIN set on '+new Date(p.pin_set_at).toLocaleDateString('en-GB'):'No PIN yet'),locked&&h('p',{class:'err'},'Locked after wrong attempts. Create a new PIN to unlock.'),h('button',{class:'btn',type:'button',onclick:function(){bGenPin(b);}},p?'Create new PIN':'Create PIN')));});
 listEl.replaceChildren.apply(listEl,parts);}
 function drawTabs(){tabsEl.replaceChildren(h('div',{style:'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px'},vis().map(function(t){var n=(D[t[0]]||[]).filter(isNew).length;return h('button',{class:'btn'+(t[0]===cur?'':' alt'),onclick:function(){cur=t[0];flt='all';drawTabs();drawList();}},t[1]+(n?' ('+n+' new)':''));})));}
-function drawList(){if(cur==='branch_reports'){drawBR();return;}if(cur==='trustees'){drawTrustees();return;}if(cur==='governance_records'){drawGov();return;}if(cur==='staff_members'){drawStaff();return;}if(cur==='payroll_records'){drawPay();return;}if(cur==='reports'){drawReports();return;}if(cur==='finance_records'){drawFin();return;}if(cur==='overview'){drawOverview();return;}if(cur==='team'){drawTeam();return;}if(cur==='testimonies'){drawTest();return;}if(CT.indexOf(cur)>-1){drawContent();return;}var rows=D[cur]||[];var all=ST[cur].slice();rows.forEach(function(r){if(r.status&&all.indexOf(r.status)<0)all.push(r.status);});
+function drawList(){if(cur==='community'){drawCommunity();return;}if(cur==='branch_reports'){drawBR();return;}if(cur==='trustees'){drawTrustees();return;}if(cur==='governance_records'){drawGov();return;}if(cur==='staff_members'){drawStaff();return;}if(cur==='payroll_records'){drawPay();return;}if(cur==='reports'){drawReports();return;}if(cur==='finance_records'){drawFin();return;}if(cur==='overview'){drawOverview();return;}if(cur==='team'){drawTeam();return;}if(cur==='testimonies'){drawTest();return;}if(CT.indexOf(cur)>-1){drawContent();return;}var rows=D[cur]||[];var all=ST[cur].slice();rows.forEach(function(r){if(r.status&&all.indexOf(r.status)<0)all.push(r.status);});
 var f=h('select',{class:'in'},[h('option',{value:'all'},'All statuses')].concat(all.map(function(s){return h('option',{value:s},s.replace(/_/g,' '));})));
 f.value=flt;f.addEventListener('change',function(){flt=f.value;drawList();});
 var shown=rows.filter(function(r){return flt==='all'||r.status===flt;});
@@ -469,5 +469,93 @@ if(!row&&(tb==='devotionals'||tb==='programmes'||tb==='gallery_items'))o.created
 sb.disabled=true;sb.textContent='Saving...';
 saveRow(tb,row,o).then(function(){loadAll();}).catch(function(e){sb.disabled=false;sb.textContent='Save';msg.textContent='Could not save: '+e.message;});});
 app.replaceChildren(h('button',{class:'btn alt',onclick:render},'Back'),h('div',{class:'card'},h('h2',{},(row?'Edit ':'Add new ')+c.one),kids,h('label',{class:'fl'},'Status',els.status),h('p',{class:'muted'},'Only published items appear in the public app. Drafts stay private.'),msg,sb));}
+function cmAdmin(){var r=(ME&&ME.roles)||[];return r.indexOf('super_admin')>-1||r.indexOf('community_admin')>-1;}
+function cmCall(fn,o){return rest('rpc/'+fn,{method:'POST',body:JSON.stringify(o)});}
+function cmNames(ids){ids=ids.filter(function(x,i,a){return x&&a.indexOf(x)===i;});if(!ids.length)return Promise.resolve({});return rest('community_profiles?select=user_id,username,display_name&user_id=in.('+ids.join(',')+')').then(function(r){var m={};(r||[]).forEach(function(p){m[p.user_id]=p;});return m;}).catch(function(){return {};});}
+function cmWho(m,id){var p=m[id];return p?p.display_name+' (@'+p.username+')':'Unknown member';}
+function cmWhen(d){return d?new Date(d).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'}):'';}
+function cmBadge(){if(!canSee('community'))return;rest('community_reports?select=id&status=eq.open&limit=100').then(function(r){D.community=(r||[]).map(function(){return {status:'new'};});drawTabs();}).catch(function(){});}
+function drawCommunity(){
+var subs=[['reports','Reports'],['members','Members']].concat(cmAdmin()?[['topics','Topics'],['rules','Guidelines'],['announce','Announce']]:[]).concat([['log','Activity']]);
+var box=h('div',{});
+listEl.replaceChildren(h('div',{style:'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px'},subs.map(function(x){return h('button',{class:'btn'+(CS.sub===x[0]?'':' alt'),type:'button',onclick:function(){CS.sub=x[0];drawCommunity();}},x[1]);})),box);
+var fn={reports:cmReports,members:cmMembers,topics:cmTopics,rules:cmRules,announce:cmAnnounce,log:cmLog}[CS.sub]||cmReports;
+if(!cmAdmin()&&(CS.sub==='topics'||CS.sub==='rules'||CS.sub==='announce'))fn=cmReports;
+fn(box);}
+function cmErr(box,m,e){box.replaceChildren(h('p',{class:'err'},m+': '+e.message));}
+function cmReports(box){
+box.replaceChildren(h('p',{class:'muted'},'Loading...'));
+rest('community_reports?select=*,community_posts(id,title,body,author_id,status),community_comments(id,body,author_id,status,post_id)&status=eq.open&order=created_at.desc&limit=100').then(function(rows){
+rows=rows||[];D.community=rows.map(function(){return {status:'new'};});drawTabs();
+var ids=[];rows.forEach(function(r){ids.push(r.reporter_id);var c=r.community_posts||r.community_comments;if(c)ids.push(c.author_id);});
+return cmNames(ids).then(function(nm){
+if(!rows.length){box.replaceChildren(h('div',{class:'card'},h('h3',{},'No open reports'),h('p',{class:'muted'},'Reports from members will appear here.')));return;}
+box.replaceChildren.apply(box,rows.map(function(r){return cmReportCard(r,nm,box);}));});
+}).catch(function(e){cmErr(box,'Could not load reports',e);});}
+function cmReportCard(r,nm,box){
+var isPost=!!r.post_id,c=isPost?r.community_posts:r.community_comments,pid=isPost?r.post_id:(c&&c.post_id),msg=h('p',{class:'muted'});
+function resolve(outcome){var why='';if(outcome==='removed'){why=window.prompt('Reason shown to the member (optional):','');if(why===null)return;}
+msg.textContent='Saving...';
+cmCall('community_resolve_report',{p_report:r.id,p_outcome:outcome,p_reason:why||null}).then(function(){cmReports(box);}).catch(function(e){msg.textContent='Could not save: '+e.message;});}
+return h('div',{class:'card'},h('p',{class:'nm'},(isPost?'Discussion':'Comment')+' reported'),h('p',{},h('b',{},r.reason)),r.details&&h('p',{class:'muted'},r.details),
+h('p',{class:'muted'},'Reported by '+cmWho(nm,r.reporter_id)+' on '+cmWhen(r.created_at)),
+c?h('div',{style:'border-left:3px solid var(--gold);padding-left:10px;margin:8px 0'},isPost&&h('p',{},h('b',{},c.title)),h('p',{style:'overflow-wrap:anywhere'},String(c.body||'').slice(0,400)),h('p',{class:'muted'},'By '+cmWho(nm,c.author_id)+(c.status==='removed'?' (already removed)':''))):h('p',{class:'muted'},'This content no longer exists.'),
+h('div',{},c&&c.status!=='removed'&&h('button',{class:'btn',type:'button',onclick:function(){resolve('removed');}},'Remove content'),
+h('button',{class:'btn alt',type:'button',onclick:function(){resolve('dismissed');}},'Dismiss'),
+pid&&h('a',{class:'btn alt',href:'community.html#post='+pid,target:'_blank',rel:'noopener'},'Open discussion'),
+c&&nm[c.author_id]&&h('button',{class:'btn alt',type:'button',onclick:function(){CS.sub='members';CS.q=nm[c.author_id].username;drawCommunity();}},'Manage author')),msg);}
+function cmStatusText(p){if(p.status==='banned')return 'Banned';if(p.suspended_until&&new Date(p.suspended_until)>new Date())return 'Suspended until '+cmWhen(p.suspended_until);if(p.can_post===false)return 'Posting removed';return 'Active';}
+function cmMembers(box){
+var q=h('input',{class:'in',placeholder:'Search by username or name',maxlength:'40'}),out=h('div',{});q.value=CS.q||'';
+function load(){var s=q.value.trim().replace(/[^A-Za-z0-9_ .-]/g,'');CS.q=s;out.replaceChildren(h('p',{class:'muted'},'Loading...'));
+var f=s?'or=(username.ilike.*'+encodeURIComponent(s)+'*,display_name.ilike.*'+encodeURIComponent(s)+'*)':'or=(status.in.(suspended,banned),can_post.eq.false)';
+rest('community_profiles?select=user_id,username,display_name,status,can_post,suspended_until&'+f+'&order=created_at.desc&limit=30').then(function(rows){rows=rows||[];
+if(!rows.length){out.replaceChildren(h('p',{class:'muted'},s?'No members match.':'No members are currently restricted. Search for a member to take action.'));return;}
+out.replaceChildren.apply(out,rows.map(function(p){var msg=h('p',{class:'muted'});
+function act(mode,days){var why=window.prompt('Reason (the member will see this):','');if(why===null)return;msg.textContent='Saving...';
+cmCall('community_restrict_user',{p_user:p.user_id,p_mode:mode,p_days:days||null,p_reason:why||null}).then(load).catch(function(e){msg.textContent='Could not save: '+e.message;});}
+function b(l,m,d,alt){return h('button',{class:'btn'+(alt===false?'':' alt'),type:'button',onclick:function(){act(m,d);}},l);}
+return h('div',{class:'card'},h('p',{class:'nm'},p.display_name),h('p',{class:'muted'},'@'+p.username+' - '+cmStatusText(p)),h('div',{},b('Suspend 7 days','suspend',7),b('Suspend 30 days','suspend',30),b('Remove posting','restrict'),b('Restore','restore',null,false),cmAdmin()&&b('Ban','ban')),msg);}));
+}).catch(function(e){cmErr(out,'Could not load members',e);});}
+var go_=h('button',{class:'btn',type:'button',onclick:load},'Search');
+q.addEventListener('keydown',function(e){if(e.key==='Enter')load();});
+box.replaceChildren(h('div',{class:'card'},h('p',{class:'muted'},'Leave the box empty to see members who are currently restricted.'),q,go_),out);load();}
+function cmTopics(box){
+box.replaceChildren(h('p',{class:'muted'},'Loading...'));
+rest('community_categories?select=*&order=sort_order.asc').then(function(rows){rows=rows||[];
+var max=0;rows.forEach(function(c){if(+c.sort_order>max)max=+c.sort_order;});
+function row(c){var nm=h('input',{class:'in',maxlength:'60'}),ds=h('input',{class:'in',maxlength:'200',placeholder:'Short description'}),so=h('input',{class:'in',type:'number',style:'width:90px'}),ac=h('input',{type:'checkbox'}),msg=h('p',{class:'muted'});
+nm.value=c.name||'';ds.value=c.description||'';so.value=c.sort_order==null?'':c.sort_order;ac.checked=c.active!==false;
+var sv=h('button',{class:'btn',type:'button'},'Save');
+sv.addEventListener('click',function(){if(nm.value.trim().length<2){msg.textContent='Enter a topic name.';return;}msg.textContent='Saving...';
+rest('community_categories?id=eq.'+encodeURIComponent(c.id),{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({name:nm.value.trim(),description:ds.value.trim()||null,sort_order:parseInt(so.value,10)||0,active:ac.checked})}).then(function(r){msg.textContent=(r&&r.length)?'Saved.':'Not saved: you do not have permission.';}).catch(function(e){msg.textContent='Could not save: '+e.message;});});
+return h('div',{class:'card'},h('label',{class:'fl'},'Name',nm),h('label',{class:'fl'},'Description',ds),h('label',{class:'fl'},'Order',so),h('label',{style:'display:flex;gap:8px;align-items:center;margin:8px 0'},ac,'Shown to members'),sv,msg);}
+var an=h('input',{class:'in',maxlength:'60',placeholder:'New topic name'}),ad=h('input',{class:'in',maxlength:'200',placeholder:'Short description'}),am=h('p',{class:'muted'}),ab=h('button',{class:'btn',type:'button'},'Add topic');
+ab.addEventListener('click',function(){var n=an.value.trim();if(n.length<2){am.textContent='Enter a topic name.';return;}var slug=n.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');am.textContent='Saving...';
+rest('community_categories',{method:'POST',body:JSON.stringify({slug:slug,name:n,description:ad.value.trim()||null,sort_order:max+1,active:true})}).then(function(){cmTopics(box);}).catch(function(e){am.textContent='Could not add: '+e.message;});});
+box.replaceChildren.apply(box,[h('div',{class:'card'},h('h3',{},'Add a topic'),an,ad,am,ab),h('p',{class:'muted',style:'margin-bottom:8px'},'Topics are never deleted. Untick "Shown to members" to hide one.')].concat(rows.map(row)));
+}).catch(function(e){cmErr(box,'Could not load topics',e);});}
+function cmRules(box){
+box.replaceChildren(h('p',{class:'muted'},'Loading...'));
+rest('community_guidelines?select=*&order=version.desc&limit=1').then(function(r){var cur0=(r&&r[0])||{version:0,title:'Community Guidelines',body:''};
+var ti=h('input',{class:'in',maxlength:'100'}),bo=h('textarea',{class:'in',rows:'14'}),msg=h('p',{class:'muted'}),b=h('button',{class:'btn',type:'button'},'Publish version '+(cur0.version+1));
+ti.value=cur0.title||'Community Guidelines';bo.value=cur0.body||'';
+b.addEventListener('click',function(){var t=ti.value.trim(),x=bo.value.trim();if(!t||x.length<20){msg.textContent='Enter a title and the full guidelines text.';return;}
+if(!window.confirm('Publish a new version? Every member must accept it before they can continue.'))return;
+msg.textContent='Saving...';rest('community_guidelines',{method:'POST',body:JSON.stringify({version:cur0.version+1,title:t,body:x,created_by:S.user.id})}).then(function(){cmRules(box);}).catch(function(e){msg.textContent='Could not publish: '+e.message;});});
+box.replaceChildren(h('div',{class:'card'},h('h3',{},'Community guidelines (version '+cur0.version+')'),h('p',{class:'muted'},'Editing publishes a new version. Members are asked to accept it again.'),h('label',{class:'fl'},'Title',ti),h('label',{class:'fl'},'Guidelines text',bo),msg,b));
+}).catch(function(e){cmErr(box,'Could not load guidelines',e);});}
+function cmAnnounce(box){
+var ta=h('textarea',{class:'in',rows:'4',maxlength:'300',placeholder:'Write a short announcement (up to 300 characters)'}),msg=h('p',{class:'muted'}),b=h('button',{class:'btn',type:'button'},'Send to members');
+b.addEventListener('click',function(){var m=ta.value.trim();if(m.length<3){msg.textContent='Write your announcement first.';return;}if(!window.confirm('Send this to every community member who accepts announcements?'))return;
+b.disabled=true;msg.textContent='Sending...';cmCall('community_announce',{p_message:m}).then(function(n){b.disabled=false;ta.value='';msg.textContent='Sent to '+n+' members.';}).catch(function(e){b.disabled=false;msg.textContent='Could not send: '+e.message;});});
+box.replaceChildren(h('div',{class:'card'},h('h3',{},'Announcement'),h('p',{class:'muted'},'Appears in every member\'s Alerts tab. Members who turned announcements off will not receive it.'),ta,msg,b));}
+function cmLog(box){
+box.replaceChildren(h('p',{class:'muted'},'Loading...'));
+rest('community_moderation_logs?select=*&order=created_at.desc&limit=60').catch(function(){return rest('community_moderation_logs?select=*&limit=60');}).then(function(rows){rows=rows||[];
+if(!rows.length){box.replaceChildren(h('div',{class:'card'},h('p',{class:'muted'},'No moderation activity yet.')));return;}
+box.replaceChildren.apply(box,rows.map(function(x){return h('div',{class:'card'},h('p',{},h('b',{},String(x.action||'').replace(/_/g,' '))),h('p',{class:'muted'},(x.actor_name||'Staff')+(x.created_at?' - '+cmWhen(x.created_at):'')),x.reason&&h('p',{},x.reason));}));
+}).catch(function(e){cmErr(box,'Could not load activity',e);});}
+
 boot();
 </script></body></html>

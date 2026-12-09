@@ -22,7 +22,7 @@ main{padding:12px 16px;max-width:640px;margin:auto}
 img.ban{width:100%;border-radius:10px;margin-bottom:10px}
 audio{width:100%;margin-top:8px}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#12203b;border-top:1px solid #3a4d78;padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;background:none;border:0;color:var(--ala);opacity:.65;padding:14px 2px;font-size:12px}
+nav button{flex:1;background:none;border:0;color:var(--ala);opacity:.65;padding:14px 1px;font-size:11px}
 nav button.on{color:var(--gold);opacity:1;font-weight:700}
 .q{border-left:3px solid var(--gold);padding-left:12px;font-style:italic;margin:10px 0}
 .fl{display:block;margin:12px 0 4px;font-size:14px}
@@ -319,9 +319,9 @@ rows.forEach(function(b){var ph=String(b.phone||'').replace(/[^\d+]/g,''),loc=[b
 parts.push(h('div',{class:'card'},h('h3',{},b.name+(b.is_headquarters?' (Headquarters)':'')),loc&&h('p',{},loc),b.pastor_name&&h('p',{class:'muted'},'Pastor: '+b.pastor_name),b.service_times&&h('div',{},h('p',{class:'muted'},'Service times'),paras(b.service_times)),
 h('div',{},ph&&h('a',{class:'btn',href:'tel:'+ph},'Call'),safe(b.map_url)&&h('a',{class:'btn alt',href:safe(b.map_url),target:'_blank',rel:'noopener'},'Map'),b.email&&h('a',{class:'btn alt',href:'mailto:'+b.email},'Email'))));});
 app.replaceChildren.apply(app,parts);}).catch(function(e){fail(e,bran);});}
-var tabs=[['home','Home'],['devo','Devotional'],['prog','Programmes'],['serm','Sermons'],['conn','More']];
+var tabs=[['home','Home'],['devo','Devotional'],['prog','Programmes'],['comm','Community'],['serm','Sermons'],['conn','More']];
 var nav=document.getElementById('nav');
-tabs.forEach(function(t){nav.append(h('button',{id:'t-'+t[0],onclick:function(){go(t[0]);}},t[1]));});
+tabs.forEach(function(t){nav.append(h('button',{id:'t-'+t[0],onclick:function(){if(t[0]==='comm'){location.href='community.html';}else{go(t[0]);}}},t[1]));});
 function go(r){location.hash='#'+r;}
 function route(){var p=(location.hash||'#home').slice(1).split('/');var r=p[0];
 var hl=['about','pray','join','nb','radio','aud','gal','test','tform','bran','ctc','coun','plan'].indexOf(r)>-1?'conn':r;tabs.forEach(function(t){document.getElementById('t-'+t[0]).className=t[0]===hl?'on':'';});
