@@ -56,19 +56,19 @@ app.replaceChildren(h('p',{class:'muted'},'Loading...'));
 rest('profiles?select=roles,active&id=eq.'+S.user.id).then(function(p){p=p&&p[0];
 if(!p||!p.active||!p.roles||!p.roles.length){S=null;save();showLogin('This account does not have dashboard access.');return;}
 ME=p;loadAll();}).catch(function(e){S=null;save();showLogin(e.message);});}
-var T=[['overview','Overview'],['prayer_requests','Prayer'],['members','Members'],['new_believer_requests','New believers'],['devotionals','Devotionals'],['programmes','Programmes'],['sermons','Sermons'],['testimonies','Testimonies'],['contact_enquiries','Enquiries'],['gallery_items','Gallery'],['counselling_requests','Counselling'],['finance_records','Finance'],['reports','Reports'],['branches','Branches'],['staff_members','Staff'],['payroll_records','Payroll'],['trustees','Trustees'],['governance_records','Governance'],['branch_reports','Branch reports'],['community','Community'],['team','Team']];
+var T=[['overview','Overview'],['prayer_requests','Prayer'],['members','Members'],['new_believer_requests','New believers'],['devotionals','Devotionals'],['programmes','Programmes'],['sermons','Sermons'],['testimonies','Testimonies'],['contact_enquiries','Enquiries'],['gallery_items','Gallery'],['counselling_requests','Counselling'],['finance_records','Finance'],['reports','Reports'],['branches','Branches'],['staff_members','Staff'],['payroll_records','Payroll'],['trustees','Trustees'],['governance_records','Governance'],['branch_reports','Branch reports'],['community','Community'],['bookstore','Books'],['team','Team']];
 var OR={branch_reports:'period.desc',trustees:'full_name.asc',governance_records:'meeting_date.desc.nullslast',staff_members:'full_name.asc',payroll_records:'period.desc',branches:'name.asc',finance_records:'entry_date.desc',devotionals:'publish_date.desc',programmes:'start_at.desc',sermons:'preached_on.desc'};
 var ST={counselling_requests:['new','assigned','scheduled','closed'],testimonies:['pending','published','rejected'],contact_enquiries:['new','contacted','closed'],prayer_requests:['new','received','assigned','followed_up','closed'],members:['new_registration','contacted','active'],new_believer_requests:['new','contacted','followed_up','closed']};
 function isNew(r){return r.status==='new'||r.status==='new_registration'||r.status==='pending';}
-function loadAll(){Promise.all(T.map(function(t){if(t[0]==='reports'||t[0]==='team'||t[0]==='overview'||t[0]==='community')return Promise.resolve();return rest(t[0]+'?select=*&order='+(OR[t[0]]||'created_at.desc')+'&limit=300').then(function(r){D[t[0]]=r||[];D[t[0]+'_err']='';}).catch(function(e){D[t[0]]=[];D[t[0]+'_err']=e.message;});})).then(function(){render();cmBadge();});}
+function loadAll(){Promise.all(T.map(function(t){if(t[0]==='reports'||t[0]==='team'||t[0]==='overview'||t[0]==='community'||t[0]==='bookstore')return Promise.resolve();return rest(t[0]+'?select=*&order='+(OR[t[0]]||'created_at.desc')+'&limit=300').then(function(r){D[t[0]]=r||[];D[t[0]+'_err']='';}).catch(function(e){D[t[0]]=[];D[t[0]+'_err']=e.message;});})).then(function(){render();cmBadge();});}
 var tabsEl=h('div',{}),listEl=h('div',{});
 function out(){S=null;save();showLogin();}
 function render(){if(!canSee(cur)){var v0=vis()[0];if(v0)cur=v0[0];}app.replaceChildren(
 h('div',{class:'card'},h('p',{class:'muted'},'Signed in as '+S.user.email+' ('+ME.roles.join(', ')+')'),h('button',{class:'btn alt',onclick:out},'Sign out'),h('button',{class:'btn alt',onclick:loadAll},'Refresh')),tabsEl,listEl);drawTabs();drawList();}
-var TV={prayer_requests:['pastoral_admin'],members:['pastoral_admin'],new_believer_requests:['pastoral_admin'],counselling_requests:['pastoral_admin'],contact_enquiries:['pastoral_admin','events_admin'],testimonies:['pastoral_admin','content_editor'],devotionals:['content_editor'],sermons:['content_editor'],programmes:['content_editor','events_admin'],gallery_items:['content_editor','events_admin'],finance_records:['finance_admin'],staff_members:['finance_admin'],payroll_records:['finance_admin'],branch_reports:['finance_admin'],community:['community_admin','community_moderator'],team:[],overview:['pastoral_admin','content_editor','events_admin','finance_admin']};
+var TV={prayer_requests:['pastoral_admin'],members:['pastoral_admin'],new_believer_requests:['pastoral_admin'],counselling_requests:['pastoral_admin'],contact_enquiries:['pastoral_admin','events_admin'],testimonies:['pastoral_admin','content_editor'],devotionals:['content_editor'],sermons:['content_editor'],programmes:['content_editor','events_admin'],gallery_items:['content_editor','events_admin'],finance_records:['finance_admin'],staff_members:['finance_admin'],payroll_records:['finance_admin'],branch_reports:['finance_admin'],community:['community_admin','community_moderator'],bookstore:['bookstore_admin'],team:[],overview:['pastoral_admin','content_editor','events_admin','finance_admin']};
 function canSee(k){var r=(ME&&ME.roles)||[];if(r.indexOf('super_admin')>-1)return true;return (TV[k]||[]).some(function(x){return r.indexOf(x)>-1;});}
 function vis(){return T.filter(function(t){return canSee(t[0]);});}
-var RL=[['super_admin','Super admin (everything)'],['pastoral_admin','Pastoral: prayer, members, new believers, counselling'],['content_editor','Content: devotionals, sermons, gallery, testimonies'],['events_admin','Events: programmes, gallery, enquiries'],['community_admin','Community: full control (reports, members, topics, guidelines, announcements)'],['community_moderator','Community: review reports and restrict members'],['finance_admin','Finance (coming soon)']];
+var RL=[['super_admin','Super admin (everything)'],['pastoral_admin','Pastoral: prayer, members, new believers, counselling'],['content_editor','Content: devotionals, sermons, gallery, testimonies'],['events_admin','Events: programmes, gallery, enquiries'],['community_admin','Community: full control (reports, members, topics, guidelines, announcements)'],['community_moderator','Community: review reports and restrict members'],['bookstore_admin','Bookstore: add, edit and publish books'],['finance_admin','Finance (coming soon)']];
 var TEAM=null,TERR='',CS={sub:'reports',q:''};
 function loadTeam(){rest('rpc/admin_list_staff',{method:'POST',body:'{}'}).then(function(r){TEAM=r||[];TERR='';drawTeam();}).catch(function(e){TEAM=[];TERR=e.message;drawTeam();});}
 function staffCard(s,adding){
@@ -376,7 +376,7 @@ list.forEach(function(b){var p=BRP[b.id],locked=p&&p.locked_until&&new Date(p.lo
 parts.push(h('div',{class:'card'},h('p',{class:'nm'},b.name),h('p',{class:'muted'},b.status==='published'?'Listed in the app':'Not listed yet (status: '+b.status+'). A branch must be published to sign in.'),h('p',{},p?'PIN set on '+new Date(p.pin_set_at).toLocaleDateString('en-GB'):'No PIN yet'),locked&&h('p',{class:'err'},'Locked after wrong attempts. Create a new PIN to unlock.'),h('button',{class:'btn',type:'button',onclick:function(){bGenPin(b);}},p?'Create new PIN':'Create PIN')));});
 listEl.replaceChildren.apply(listEl,parts);}
 function drawTabs(){tabsEl.replaceChildren(h('div',{style:'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px'},vis().map(function(t){var n=(D[t[0]]||[]).filter(isNew).length;return h('button',{class:'btn'+(t[0]===cur?'':' alt'),onclick:function(){cur=t[0];flt='all';drawTabs();drawList();}},t[1]+(n?' ('+n+' new)':''));})));}
-function drawList(){if(cur==='community'){drawCommunity();return;}if(cur==='branch_reports'){drawBR();return;}if(cur==='trustees'){drawTrustees();return;}if(cur==='governance_records'){drawGov();return;}if(cur==='staff_members'){drawStaff();return;}if(cur==='payroll_records'){drawPay();return;}if(cur==='reports'){drawReports();return;}if(cur==='finance_records'){drawFin();return;}if(cur==='overview'){drawOverview();return;}if(cur==='team'){drawTeam();return;}if(cur==='testimonies'){drawTest();return;}if(CT.indexOf(cur)>-1){drawContent();return;}var rows=D[cur]||[];var all=ST[cur].slice();rows.forEach(function(r){if(r.status&&all.indexOf(r.status)<0)all.push(r.status);});
+function drawList(){if(cur==='community'){drawCommunity();return;}if(cur==='bookstore'){drawBooks();return;}if(cur==='branch_reports'){drawBR();return;}if(cur==='trustees'){drawTrustees();return;}if(cur==='governance_records'){drawGov();return;}if(cur==='staff_members'){drawStaff();return;}if(cur==='payroll_records'){drawPay();return;}if(cur==='reports'){drawReports();return;}if(cur==='finance_records'){drawFin();return;}if(cur==='overview'){drawOverview();return;}if(cur==='team'){drawTeam();return;}if(cur==='testimonies'){drawTest();return;}if(CT.indexOf(cur)>-1){drawContent();return;}var rows=D[cur]||[];var all=ST[cur].slice();rows.forEach(function(r){if(r.status&&all.indexOf(r.status)<0)all.push(r.status);});
 var f=h('select',{class:'in'},[h('option',{value:'all'},'All statuses')].concat(all.map(function(s){return h('option',{value:s},s.replace(/_/g,' '));})));
 f.value=flt;f.addEventListener('change',function(){flt=f.value;drawList();});
 var shown=rows.filter(function(r){return flt==='all'||r.status===flt;});
@@ -556,6 +556,43 @@ rest('community_moderation_logs?select=*&order=created_at.desc&limit=60').catch(
 if(!rows.length){box.replaceChildren(h('div',{class:'card'},h('p',{class:'muted'},'No moderation activity yet.')));return;}
 box.replaceChildren.apply(box,rows.map(function(x){return h('div',{class:'card'},h('p',{},h('b',{},String(x.action||'').replace(/_/g,' '))),h('p',{class:'muted'},(x.actor_name||'Staff')+(x.created_at?' - '+cmWhen(x.created_at):'')),x.reason&&h('p',{},x.reason));}));
 }).catch(function(e){cmErr(box,'Could not load activity',e);});}
+
+function bkCover(u){u=String(u||'');return /^https:\/\//i.test(u)?u:(/^[A-Za-z0-9_\-\/.]+$/.test(u)&&u.indexOf('..')<0?u:'');}
+function drawBooks(){
+listEl.replaceChildren(h('p',{class:'muted'},'Loading...'));
+rest('bookstore_books?select=*&order=sort_order.asc').then(function(rows){rows=rows||[];
+var max=0;rows.forEach(function(b){if(+b.sort_order>max)max=+b.sort_order;});
+function editor(b,onDone){var isNew=!b;b=b||{author:'Apostle Oluwaseun Israel',is_published:true,is_featured:false,sort_order:max+1};
+var F={};
+function fld(k,label,kind,ph){var e=kind==='area'?h('textarea',{class:'in',rows:'6'}):h('input',{class:'in',type:kind||'text',placeholder:ph||''});if(kind==='number')e.setAttribute('inputmode','numeric');e.value=b[k]==null?'':b[k];F[k]=e;return h('label',{class:'fl'},label,e);}
+function chk(k,label){var c=h('input',{type:'checkbox'});c.checked=!!b[k];F[k]=c;return h('label',{style:'display:flex;gap:8px;align-items:center;margin:8px 0'},c,label);}
+var file=h('input',{type:'file',accept:'image/jpeg,image/png,image/webp',class:'in'}),msg=h('p',{class:'muted'});
+var sv=h('button',{class:'btn',type:'button'},isNew?'Add book':'Save changes');
+sv.addEventListener('click',function(){
+var t=F.title.value.trim(),u=F.buy_url.value.trim();
+if(t.length<2){msg.textContent='Enter the book title.';return;}
+if(u&&!/^https:\/\//i.test(u)){msg.textContent='The purchase link must start with https://';return;}
+var f=file.files[0];if(f&&f.size>3*1024*1024){msg.textContent='That cover is larger than 3 MB. Choose a smaller image.';return;}
+var body={title:t,subtitle:F.subtitle.value.trim()||null,author:F.author.value.trim()||'Apostle Oluwaseun Israel',description:F.description.value.trim()||null,price_text:F.price_text.value.trim()||null,category:F.category.value.trim()||null,buy_url:u||null,sort_order:parseInt(F.sort_order.value,10)||0,is_featured:F.is_featured.checked,is_published:F.is_published.checked};
+sv.disabled=true;msg.textContent='Saving...';
+var up=Promise.resolve(null);
+if(f){var ext=({'image/jpeg':'jpg','image/png':'png','image/webp':'webp'})[f.type]||'jpg',name=Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.'+ext;
+up=fetch(BASE+'/storage/v1/object/book-covers/'+name,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+S.access_token,'Content-Type':f.type},body:f}).then(function(r){if(!r.ok)throw new Error('Cover upload failed ('+r.status+')');return BASE+'/storage/v1/object/public/book-covers/'+name;});}
+up.then(function(cu){if(cu)body.cover_url=cu;
+return rest(isNew?'bookstore_books':'bookstore_books?id=eq.'+encodeURIComponent(b.id),{method:isNew?'POST':'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify(body)});}).then(function(r){
+if(!r||!r.length){throw new Error('Not saved: you do not have permission.');}onDone();}).catch(function(e){sv.disabled=false;msg.textContent='Could not save: '+e.message;});});
+var del=!isNew&&h('button',{class:'btn alt',type:'button',onclick:function(){if(!window.confirm('Remove "'+b.title+'" from the bookstore for good? To hide it temporarily, untick Published instead.'))return;
+rest('bookstore_books?id=eq.'+encodeURIComponent(b.id),{method:'DELETE',headers:{Prefer:'return=representation'}}).then(function(r){if(!r||!r.length){msg.textContent='Not removed: you do not have permission.';return;}onDone();}).catch(function(e){msg.textContent='Could not remove: '+e.message;});}},'Remove book');
+return h('div',{},fld('title','Title','text'),fld('subtitle','Subtitle (optional)','text'),fld('author','Author','text'),fld('category','Category','text','e.g. Prophetic'),fld('price_text','Price (as shown to buyers)','text','e.g. N3,000. Leave empty to show "See price on Selar"'),fld('buy_url','Selar purchase link','url','https://selar.com/...'),fld('description','Description','area'),fld('sort_order','Display order','number'),
+h('label',{class:'fl'},isNew?'Cover image':'Replace cover image (optional)',file),chk('is_featured','Featured (shown on the app home screen)'),chk('is_published','Published (visible to everyone)'),msg,sv,del);}
+var addBox=h('div',{class:'card'},h('h3',{},'Add a new book'));
+var addBtn=h('button',{class:'btn',type:'button',onclick:function(){addBtn.remove();addBox.append(editor(null,drawBooks));}},'Add a book');addBox.append(addBtn);
+function row(b){var body=h('div',{style:'display:none;margin-top:10px'}),open=false;
+var head=h('div',{style:'display:flex;gap:12px;align-items:center'},bkCover(b.cover_url)?h('img',{src:bkCover(b.cover_url),alt:'',style:'width:54px;height:80px;object-fit:cover;border-radius:6px'}):null,h('div',{style:'flex:1;min-width:0'},h('p',{class:'nm'},b.title),h('p',{class:'muted'},[b.is_published?'Published':'Hidden',b.is_featured?'Featured':null,b.category,b.price_text||'No price set',b.buy_url?null:'No purchase link'].filter(Boolean).join(' - '))),
+h('button',{class:'btn alt',type:'button',onclick:function(){open=!open;if(open&&!body.firstChild)body.append(editor(b,drawBooks));body.style.display=open?'block':'none';}},'Edit'));
+return h('div',{class:'card'},head,body);}
+listEl.replaceChildren.apply(listEl,[h('p',{class:'muted',style:'margin-bottom:8px'},'Books appear in the app bookstore. Cover images up to 3 MB. Hide a book by unticking Published.'),addBox].concat(rows.map(row)));
+}).catch(function(e){listEl.replaceChildren(h('p',{class:'err'},'Could not load books: '+e.message));});}
 
 boot();
 </script></body></html>

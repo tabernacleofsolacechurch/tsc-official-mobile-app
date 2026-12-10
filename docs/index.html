@@ -30,6 +30,17 @@ nav button.on{color:var(--gold);opacity:1;font-weight:700}
 .ck{display:flex;gap:10px;align-items:flex-start;margin:8px 0;font-size:15px}
 .ck input{margin-top:6px}
 .err{color:#ff9a9a;margin:10px 0}
+.bgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:14px}
+.bk{background:var(--navy2);border:1px solid #3a4d78;border-radius:14px;padding:10px;cursor:pointer}
+.bk img,.bk .nocov{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px;display:block;background:#12203b}
+.bk .nocov{display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;color:var(--gold);font-weight:700}
+.bk h3{font-size:15px;line-height:1.3;margin:8px 0 2px;color:var(--ala)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px}
+.chip{flex:none;border:1px solid #3a4d78;background:transparent;color:var(--ala);border-radius:999px;padding:8px 14px;font-size:14px}
+.chip.on{background:var(--gold);color:var(--navy);border-color:var(--gold);font-weight:700}
+.bstrip{display:flex;gap:10px;overflow-x:auto;padding:4px 0 8px}
+.bstrip img{height:150px;border-radius:8px;flex:none;cursor:pointer}
+.bigcov{display:block;width:70%;max-width:260px;margin:4px auto 14px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
 </style></head>
 <body>
 <header><img src="tsc-logo.png" alt="Tabernacle of Solace Church" style="height:92px;background:#fff;padding:6px;border-radius:14px"></header>
@@ -51,14 +62,43 @@ function list(v){return Array.isArray(v)?v.join(', '):(v||'');}
 function say(t){app.replaceChildren(h('p',{class:'muted'},t));}
 function fail(e,retry){app.replaceChildren(h('div',{class:'card'},h('p',{},'Sorry, this could not load. Check your internet and try again.'),h('p',{class:'muted'},e.message),h('button',{class:'btn',onclick:retry},'Try again')));}
 function sec(t,x){return x?h('div',{},h('h3',{},t),paras(x)):null;}
+function cov(u){u=String(u||'');if(/^https:\/\//i.test(u))return u;if(/^[A-Za-z0-9_\-\/.]+$/.test(u)&&u.indexOf('..')<0)return u;return '';}
+function coverEl(b,cls){var u=cov(b.cover_url);return u?h('img',{src:u,alt:'Cover of '+b.title,loading:'lazy',class:cls||''}):h('div',{class:'nocov'},b.title);}
+var BKS=null,BQ='',BC='All';
+function loadBooks(){return api('bookstore_books?select=*&is_published=eq.true&order=sort_order.asc&limit=200').then(function(r){BKS=r;return r;});}
+function books(){say('Loading...');loadBooks().then(function(rows){
+var cats=['All'].concat(rows.map(function(b){return b.category;}).filter(function(c,i,a){return c&&a.indexOf(c)===i;}));
+var si=h('input',{type:'search',class:'in',placeholder:'Search books','aria-label':'Search books',maxlength:'60'});si.value=BQ;
+var grid=h('div',{class:'bgrid'});
+function draw(){var q=BQ.trim().toLowerCase();grid.replaceChildren();
+var f=rows.filter(function(b){return (BC==='All'||b.category===BC)&&(!q||(b.title+' '+(b.subtitle||'')+' '+(b.author||'')).toLowerCase().indexOf(q)>-1);});
+if(!f.length){grid.replaceChildren(h('p',{class:'muted'},'No books match your search.'));return;}
+f.forEach(function(b){grid.append(h('div',{class:'bk',tabindex:'0',role:'link',onclick:function(){go('book/'+b.id);},onkeydown:function(e){if(e.key==='Enter')go('book/'+b.id);}},coverEl(b),h('h3',{},b.title),b.is_featured&&h('p',{class:'muted',style:'color:var(--gold)'},'Featured'),h('p',{class:'muted'},b.price_text||'See price on Selar')));});}
+si.addEventListener('input',function(){BQ=si.value;draw();});
+var chips=h('div',{class:'chips'},cats.map(function(c){return h('button',{type:'button',class:'chip'+(BC===c?' on':''),onclick:function(){BC=c;books();}},c);}));
+app.replaceChildren(h('div',{class:'card'},h('h2',{},'TSC Bookstore'),h('p',{class:'muted'},'Books by Apostle Oluwaseun Israel. Tap a book to see more and buy.')),si,h('div',{style:'height:10px'}),cats.length>2?chips:null,rows.length?grid:h('div',{class:'card'},h('p',{class:'muted'},'Books will appear here soon.')));
+if(rows.length)draw();}).catch(function(e){fail(e,books);});}
+function bookOne(id){say('Loading...');api('bookstore_books?select=*&is_published=eq.true&id=eq.'+encodeURIComponent(id)).then(function(r){var b=r[0];
+if(!b){app.replaceChildren(h('button',{class:'btn alt',onclick:function(){go('books');}},'Back'),h('p',{class:'muted',style:'margin-top:12px'},'This book is not available.'));return;}
+var u=safe(b.buy_url);
+app.replaceChildren(h('button',{class:'btn alt',style:'margin:0 0 12px',onclick:function(){go('books');}},'Back to bookstore'),
+h('div',{class:'card'},cov(b.cover_url)?h('img',{src:cov(b.cover_url),alt:'Cover of '+b.title,class:'bigcov'}):null,
+h('h2',{style:'text-align:center'},b.title),b.subtitle&&h('p',{class:'muted',style:'text-align:center'},b.subtitle),
+h('p',{style:'text-align:center;margin-top:6px'},b.author||''),b.category&&h('p',{class:'muted',style:'text-align:center'},b.category),
+h('p',{style:'text-align:center;font-weight:700;color:var(--gold);margin:8px 0'},b.price_text||'See price on Selar'),
+b.description&&h('div',{style:'margin-top:8px'},paras(b.description)),
+u?h('div',{style:'text-align:center;margin-top:10px'},h('a',{class:'btn',href:u,target:'_blank',rel:'noopener'},'BUY NOW')):h('p',{class:'muted',style:'text-align:center'},'Purchase link coming soon.'),
+h('p',{class:'muted',style:'text-align:center;margin-top:8px'},'Payment opens securely on Selar.')));
+}).catch(function(e){fail(e,function(){bookOne(id);});});}
 function home(){say('Loading...');
 var now=new Date(Date.now()-864e5).toISOString();
-Promise.all([api('devotionals?select=*&order=publish_date.desc&limit=1'),api('programmes?select=*&start_at=gte.'+now+'&order=start_at.asc&limit=1')]).then(function(r){
-var d=r[0][0],p=r[1][0];
+Promise.all([api('devotionals?select=*&order=publish_date.desc&limit=1'),api('programmes?select=*&start_at=gte.'+now+'&order=start_at.asc&limit=1'),api('bookstore_books?select=id,title,cover_url&is_published=eq.true&is_featured=eq.true&order=sort_order.asc&limit=6').catch(function(){return [];})]).then(function(r){
+var d=r[0][0],p=r[1][0],bk=r[2];
 var parts=[
 h('div',{class:'card'},h('h2',{},'Welcome'),h('p',{},'A tabernacle of solace for the nations, where the broken find comfort, the bound find freedom and the weary find rest.')),
 d&&h('div',{class:'card'},h('h3',{},'Latest devotional'),h('p',{},d.title),h('p',{class:'muted'},dt(d.publish_date)),h('button',{class:'btn',onclick:function(){go('devo/'+d.id);}},'Read now')),
 p&&h('div',{class:'card'},h('h3',{},'Next programme'),h('p',{},p.title),h('p',{class:'muted'},dt(p.start_at,1)),h('button',{class:'btn',onclick:function(){go('prog');}},'See programmes')),
+bk&&bk.length&&h('div',{class:'card'},h('h3',{},'Featured books'),h('div',{class:'bstrip'},bk.map(function(b){return h('img',{src:cov(b.cover_url),alt:b.title,onclick:function(){go('book/'+b.id);}});})),h('button',{class:'btn',onclick:function(){go('books');}},'Visit the bookstore')),
 h('div',{class:'card'},h('a',{class:'btn',href:RADIO,target:'_blank',rel:'noopener'},'Listen to TSC Radio'),h('a',{class:'btn alt',href:WA,target:'_blank',rel:'noopener'},'WhatsApp us'))
 ].filter(Boolean);
 app.replaceChildren.apply(app,parts);}).catch(function(e){fail(e,home);});}
@@ -130,6 +170,7 @@ function c(t,d,r){return h('div',{class:'card',onclick:function(){go(r);}},h('h3
 app.replaceChildren(h('div',{class:'card'},h('h2',{},'More from TSC'),h('p',{class:'muted'},'We would love to hear from you.')),
 h('div',{class:'card',onclick:function(){window.open('https://tabernacleofsolacechurch.github.io/bot.html','_blank');}},h('h3',{},'Ask TSC AI'),h('p',{class:'muted'},'Chat with our digital assistant.')),
 c('Bible Reading Plan','Read through the Bible in a year.','plan'),
+c('Bookstore','Books by Apostle Oluwaseun Israel.','books'),
 c('Our branches','Find a TSC church near you.','bran'),
 c('TSC Radio','Programme times and listen live.','radio'),
 c('Audio Library','Listen to sermons and teachings.','aud'),
@@ -324,9 +365,9 @@ var nav=document.getElementById('nav');
 tabs.forEach(function(t){nav.append(h('button',{id:'t-'+t[0],onclick:function(){if(t[0]==='comm'){location.href='community.html';}else{go(t[0]);}}},t[1]));});
 function go(r){location.hash='#'+r;}
 function route(){var p=(location.hash||'#home').slice(1).split('/');var r=p[0];
-var hl=['about','pray','join','nb','radio','aud','gal','test','tform','bran','ctc','coun','plan'].indexOf(r)>-1?'conn':r;tabs.forEach(function(t){document.getElementById('t-'+t[0]).className=t[0]===hl?'on':'';});
+var hl=['about','pray','join','nb','radio','aud','gal','test','tform','bran','ctc','coun','plan','books','book'].indexOf(r)>-1?'conn':r;tabs.forEach(function(t){document.getElementById('t-'+t[0]).className=t[0]===hl?'on':'';});
 window.scrollTo(0,0);
-if(r==='devo'&&p[1])devoOne(p[1]);else if(r==='devo')devoList();else if(r==='prog')prog();else if(r==='serm')serm();else if(r==='about')about();else if(r==='conn')conn();else if(r==='pray')fPray();else if(r==='join')fJoin();else if(r==='nb')fNew();else if(r==='radio')radio();else if(r==='aud')aud();else if(r==='gal')gal();else if(r==='test')test();else if(r==='tform')fTest();else if(r==='ctc')fCtc();else if(r==='plan'){pview=0;plan();}else if(r==='coun')fCoun();else if(r==='bran')bran();else home();}
+if(r==='devo'&&p[1])devoOne(p[1]);else if(r==='devo')devoList();else if(r==='prog')prog();else if(r==='serm')serm();else if(r==='about')about();else if(r==='conn')conn();else if(r==='pray')fPray();else if(r==='join')fJoin();else if(r==='nb')fNew();else if(r==='radio')radio();else if(r==='aud')aud();else if(r==='gal')gal();else if(r==='test')test();else if(r==='tform')fTest();else if(r==='ctc')fCtc();else if(r==='plan'){pview=0;plan();}else if(r==='coun')fCoun();else if(r==='bran')bran();else if(r==='books')books();else if(r==='book'&&p[1])bookOne(p[1]);else home();}
 window.addEventListener('hashchange',route);route();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script></body></html>
