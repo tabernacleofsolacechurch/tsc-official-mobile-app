@@ -98,6 +98,7 @@ var parts=[
 h('div',{class:'card'},h('h2',{},'Welcome'),h('p',{},'A tabernacle of solace for the nations, where the broken find comfort, the bound find freedom and the weary find rest.')),
 d&&h('div',{class:'card'},h('h3',{},'Latest devotional'),h('p',{},d.title),h('p',{class:'muted'},dt(d.publish_date)),h('button',{class:'btn',onclick:function(){go('devo/'+d.id);}},'Read now')),
 p&&h('div',{class:'card'},h('h3',{},'Next programme'),h('p',{},p.title),h('p',{class:'muted'},dt(p.start_at,1)),h('button',{class:'btn',onclick:function(){go('prog');}},'See programmes')),
+h('div',{class:'card',style:'border-top:3px solid var(--gold)'},h('h3',{},'Give with purpose'),h('p',{class:'muted'},'Tithes, offerings, seeds and donations, paid securely through Paystack.'),h('button',{class:'btn',onclick:function(){location.href='give.html';}},'Give now')),
 bk&&bk.length&&h('div',{class:'card'},h('h3',{},'Featured books'),h('div',{class:'bstrip'},bk.map(function(b){return h('img',{src:cov(b.cover_url),alt:b.title,onclick:function(){go('book/'+b.id);}});})),h('button',{class:'btn',onclick:function(){go('books');}},'Visit the bookstore')),
 h('div',{class:'card'},h('a',{class:'btn',href:RADIO,target:'_blank',rel:'noopener'},'Listen to TSC Radio'),h('a',{class:'btn alt',href:WA,target:'_blank',rel:'noopener'},'WhatsApp us'))
 ].filter(Boolean);
@@ -170,6 +171,7 @@ function c(t,d,r){return h('div',{class:'card',onclick:function(){go(r);}},h('h3
 app.replaceChildren(h('div',{class:'card'},h('h2',{},'More from TSC'),h('p',{class:'muted'},'We would love to hear from you.')),
 h('div',{class:'card',onclick:function(){window.open('https://tabernacleofsolacechurch.github.io/bot.html','_blank');}},h('h3',{},'Ask TSC AI'),h('p',{class:'muted'},'Chat with our digital assistant.')),
 c('Bible Reading Plan','Read through the Bible in a year.','plan'),
+h('div',{class:'card',onclick:function(){location.href='give.html';}},h('h3',{},'Give'),h('p',{class:'muted'},'Tithes, offerings and donations, and your giving history.')),
 c('Bookstore','Books by Apostle Oluwaseun Israel.','books'),
 c('Our branches','Find a TSC church near you.','bran'),
 c('TSC Radio','Programme times and listen live.','radio'),
