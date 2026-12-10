@@ -426,7 +426,7 @@ var CS=['draft','published','archived'];
 var CF={
 branches:{one:'branch',date:'',dt:'date',f:[['name','Branch name','text',1],['is_headquarters','This is the headquarters','bool'],['city','City or town','text'],['address','Address','area'],['pastor_name','Pastor in charge','text'],['phone','Phone number','text'],['email','Email','text'],['service_times','Service times (one per line)','area'],['map_url','Map link','text']]},
 
-devotionals:{one:'devotional',date:'publish_date',dt:'date',f:[['title','Title','text',1],['publish_date','Date','date',1],['scripture_ref','Scripture reference (for example Psalm 23:1)','text'],['scripture_text','Scripture text','area'],['message','Message','area',1],['application','Application','area'],['reflection','Reflection','area'],['prayer','Prayer','area'],['related_reading','Related reading','text'],['category','Category','text']]},
+devotionals:{one:'devotional',date:'publish_date',dt:'date',f:[['title','Title','text',1],['publish_date','Date','date',1],['scripture_ref','Scripture reference (for example Psalm 23:1)','text'],['scripture_text','Scripture text','area'],['message','Message','area',1],['application','Application','area'],['reflection','Reflection','area'],['prayer_points','Prayer points (one per line)','area'],['prayer','Prayer (closing prayer)','area'],['related_reading','Related reading','text'],['category','Category','text']]},
 programmes:{one:'programme',date:'start_at',dt:'dtl',f:[['title','Title','text',1],['description','Description','area'],['banner_url','Banner image link','text'],['start_at','Starts','dtl',1],['end_at','Ends','dtl'],['venue_name','Venue name','text'],['venue_address','Venue address','text'],['map_url','Map link','text'],['is_paid','This programme is paid','bool'],['price_text','Price','text'],['contact_info','Contact information','text'],['registration_required','Registration required','bool']]},
 gallery_items:{one:'photo',date:'event_date',dt:'date',f:[['image_url','Image link','text',1],['thumb_url','Small image link (optional)','text'],['caption','Caption','text'],['alt_text','Description for screen readers','text'],['category','Category','text'],['event_name','Event name','text'],['event_date','Event date','date'],['featured','Show as featured','bool']]},
 sermons:{one:'sermon',date:'preached_on',dt:'date',f:[['title','Title','text',1],['speaker','Speaker','text'],['preached_on','Date preached','date',1],['description','Description','area'],['scripture_refs','Scripture references (separate with commas)','list'],['category','Category','text'],['video_url','Video link','text'],['audio_url','Audio link','text'],['featured','Show as featured','bool']]}
@@ -434,12 +434,13 @@ sermons:{one:'sermon',date:'preached_on',dt:'date',f:[['title','Title','text',1]
 function fd(d,t){if(!d)return '';return new Date(d).toLocaleString('en-GB',t==='date'?{day:'numeric',month:'short',year:'numeric'}:{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'});}
 function loc(iso){var d=new Date(iso),p=function(n){return String(n).padStart(2,'0');};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes());}
 function drawContent(){var c=CF[cur],rows=D[cur]||[];
+if(cur==='devotionals'&&!D.devo_tr&&!D.devo_tr_busy){D.devo_tr_busy=1;rest('devotional_translations?select=devotional_id,lang,status&limit=1000').then(function(t){D.devo_tr=t||[];D.devo_tr_busy=0;drawContent();}).catch(function(){D.devo_tr=[];D.devo_tr_busy=0;});}
 var f=h('select',{class:'in'},[h('option',{value:'all'},'All statuses')].concat(CS.map(function(x){return h('option',{value:x},x);})));
 f.value=flt;f.addEventListener('change',function(){flt=f.value;drawList();});
 var shown=rows.filter(function(r){return flt==='all'||r.status===flt;});
 var parts=[h('button',{class:'btn',onclick:function(){edit(cur,null);}},'Add new '+c.one),f];
 if(D[cur+'_err'])parts.push(h('p',{class:'err'},D[cur+'_err']));
-if(shown.length){shown.forEach(function(r){parts.push(h('div',{class:'card'},h('p',{class:'nm'},r.title||r.caption||r.event_name||r.name||'(untitled)'),h('p',{class:'muted'},[fd(r[c.date],c.dt),r.status].filter(Boolean).join(' - ')),h('button',{class:'btn alt',onclick:function(){edit(cur,r);}},'Edit'),delBtn(cur,r,r.title||r.caption||r.event_name||'(untitled)')));});}
+if(shown.length){shown.forEach(function(r){parts.push(h('div',{class:'card'},h('p',{class:'nm'},r.title||r.caption||r.event_name||r.name||'(untitled)'),h('p',{class:'muted'},[fd(r[c.date],c.dt),r.status].filter(Boolean).join(' - ')),cur==='devotionals'&&devoTrLine(r),h('button',{class:'btn alt',onclick:function(){edit(cur,r);}},'Edit'),cur==='devotionals'&&h('button',{class:'btn alt',onclick:function(){devoTr(r);}},'Translations'),delBtn(cur,r,r.title||r.caption||r.event_name||'(untitled)')));});}
 else parts.push(h('p',{class:'muted'},'Nothing here yet.'));
 listEl.replaceChildren.apply(listEl,parts);}
 function saveRow(tb,row,o){
@@ -744,6 +745,33 @@ box.replaceChildren(h('p',{class:'muted'},'Loading...'));
 rest('giving_audit_log?select=*&order=created_at.desc&limit=100').then(function(rows){rows=rows||[];
 box.replaceChildren.apply(box,rows.length?rows.map(function(a){return h('div',{class:'card'},h('p',{class:'nm'},String(a.action).replace(/_/g,' ')),h('p',{class:'muted'},gvWhen(a.created_at)+' by '+a.actor_name),h('p',{class:'muted'},'Payment '+((a.before_data||{}).reference||'')),h('p',{},'From "'+((a.before_data||{}).value||'')+'" to "'+((a.after_data||{}).value||'')+'"'),h('p',{class:'muted'},'Reason: '+a.reason));}):[h('div',{class:'card'},h('p',{class:'muted'},'No corrections have been made.'))]);
 }).catch(function(e){gvErr(box,'Could not load the audit log',e);});}
+
+var DTL=[['yo','Yorùbá'],['ig','Igbo'],['ha','Hausa'],['fr','Français']];
+var DTS=[['draft','Draft'],['under_review','Under review'],['completed','Completed'],['published','Published']];
+var DTF=[['title','Title','text'],['scripture_ref','Bible passage (reference)','text'],['scripture_text','Bible passage (text)','area'],['message','Message','area'],['application','Application','area'],['reflection','Reflection','area'],['prayer_points','Prayer points (one per line)','area'],['prayer','Prayer (closing prayer)','area'],['related_reading','Related reading','text']];
+function dtName(l){for(var i=0;i<DTL.length;i++)if(DTL[i][0]===l)return DTL[i][1];return l;}
+function dtLabel(s){for(var i=0;i<DTS.length;i++)if(DTS[i][0]===s)return DTS[i][1];return s;}
+function devoTrLine(r){var m={};(D.devo_tr||[]).forEach(function(t){if(t.devotional_id===r.id)m[t.lang]=t.status;});return h('p',{class:'muted'},'English original, '+DTL.map(function(l){return l[1]+': '+(m[l[0]]?dtLabel(m[l[0]]).toLowerCase():'not started');}).join(', '));}
+function devoTr(row,lang){lang=lang||'yo';
+listEl.replaceChildren(h('p',{class:'muted'},'Loading...'));
+rest('devotional_translations?select=*&devotional_id=eq.'+encodeURIComponent(row.id)).then(function(trs){trs=trs||[];
+var cur0=trs.filter(function(x){return x.lang===lang;})[0]||null,els={};
+var tabs=h('div',{style:'display:flex;gap:8px;flex-wrap:wrap;margin:10px 0'},DTL.map(function(l){var t=trs.filter(function(x){return x.lang===l[0];})[0];return h('button',{class:'btn'+(l[0]===lang?'':' alt'),type:'button',onclick:function(){devoTr(row,l[0]);}},l[1]+(t?' ('+dtLabel(t.status)+')':''));}));
+var ref=h('details',{class:'card'},h('summary',{},'Show the English original'),DTF.map(function(f){return row[f[0]]?h('div',{style:'margin:8px 0'},h('p',{class:'muted'},f[1]),h('p',{style:'white-space:pre-wrap;overflow-wrap:anywhere'},row[f[0]])):null;}));
+var form=DTF.map(function(f){var e=h(f[2]==='area'?'textarea':'input',f[2]==='area'?{class:'in',rows:'5'}:{class:'in',type:'text'});e.value=cur0&&cur0[f[0]]?cur0[f[0]]:'';els[f[0]]=e;return h('label',{class:'fl'},f[1],e);});
+var st=h('select',{class:'in'},DTS.map(function(x){return h('option',{value:x[0]},x[1]);}));st.value=cur0?cur0.status:'draft';
+var msg=h('p',{class:'muted'}),sv=h('button',{class:'btn',type:'button'},'Save '+dtName(lang)+' version');
+sv.addEventListener('click',function(){var status=st.value,o={status:status,updated_at:new Date().toISOString()};DTF.forEach(function(f){o[f[0]]=els[f[0]].value.trim()||null;});
+if((status==='completed'||status==='published')&&(!o.title||!o.message)){msg.textContent='A title and a message are needed before this can be marked Completed or Published.';return;}
+if(status==='published'&&!window.confirm('Publish the '+dtName(lang)+' version? Readers who chose this language will see it.'))return;
+if(status==='completed'||status==='published')o.reviewed_by=S.user.id;
+sv.disabled=true;msg.textContent='Saving...';
+var rq=cur0?rest('devotional_translations?id=eq.'+cur0.id,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify(o)}):rest('devotional_translations',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify(Object.assign({devotional_id:row.id,lang:lang,translated_by:S.user.id},o))});
+rq.then(function(r){if(!r||!r.length)throw new Error('Not saved: you do not have permission.');D.devo_tr=null;devoTr(row,lang);}).catch(function(e){sv.disabled=false;msg.textContent='Could not save: '+e.message;});});
+listEl.replaceChildren(h('button',{class:'btn alt',type:'button',onclick:function(){D.devo_tr=null;drawList();}},'Back to devotionals'),
+h('div',{class:'card'},h('h3',{},row.title),h('p',{class:'muted'},'English is edited with the normal Edit button. Pick a language below. Only Published versions appear in the app. If a language is not published, readers see the English original with a clear note.'),tabs),ref,
+h('div',{class:'card'},h('h3',{},dtName(lang)+' version'),form,h('label',{class:'fl'},'Status',st),msg,sv));
+}).catch(function(e){listEl.replaceChildren(h('button',{class:'btn alt',type:'button',onclick:drawList},'Back'),h('p',{class:'err'},'Could not load translations: '+e.message+'. Please check that the database update has been run.'));});}
 
 boot();
 </script></body></html>

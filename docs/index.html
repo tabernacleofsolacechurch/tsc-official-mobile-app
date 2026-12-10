@@ -10,7 +10,9 @@
 :root{--navy:#1B2A4A;--navy2:#24365c;--gold:#D4AF37;--ala:#F7F9FA}
 *{box-sizing:border-box;margin:0}
 body{background:var(--navy);color:var(--ala);font:16px/1.6 system-ui,sans-serif;padding-bottom:76px}
-header{padding:18px 16px 8px;text-align:center}
+header{position:relative;padding:18px 16px 8px;text-align:center}
+.langbtn{position:absolute;right:14px;top:14px;background:rgba(27,42,74,.85);border:1px solid var(--gold);color:var(--gold);border-radius:999px;padding:7px 13px;font-size:13px;font-family:inherit;cursor:pointer}
+.banner{background:#3a2f0e;border:1px solid var(--gold);border-radius:10px;padding:10px;margin-bottom:12px;font-size:14px}
 header h1{color:var(--gold);font-size:20px}
 header p{font-size:12px;opacity:.75}
 main{padding:12px 16px;max-width:640px;margin:auto}
@@ -43,9 +45,10 @@ nav button.on{color:var(--gold);opacity:1;font-weight:700}
 .bigcov{display:block;width:70%;max-width:260px;margin:4px auto 14px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
 </style></head>
 <body>
-<header><img src="tsc-logo.png" alt="Tabernacle of Solace Church" style="height:92px;background:#fff;padding:6px;border-radius:14px"></header>
+<header><button id="langbtn" class="langbtn" type="button"></button><img src="tsc-logo.png" alt="Tabernacle of Solace Church" style="height:92px;background:#fff;padding:6px;border-radius:14px"></header>
 <main id="app"></main>
 <nav id="nav"></nav>
+<script src="i18n.js"></script>
 <script>
 var SB='https://kniksxocjsuqghydipmg.supabase.co/rest/v1/';
 var KEY='sb_publishable_d_CZpD5xT8TPeg10c07Jog_QoqJ_qan';
@@ -56,7 +59,7 @@ function api(p){return fetch(SB+p,{headers:{apikey:KEY}}).then(function(r){if(!r
 function h(t,a){var e=document.createElement(t);a=a||{};for(var k in a){if(k==='class')e.className=a[k];else if(k.indexOf('on')===0)e.addEventListener(k.slice(2),a[k]);else e.setAttribute(k,a[k]);}
 for(var i=2;i<arguments.length;i++){[].concat(arguments[i]).forEach(function(c){if(c==null||c===false||c==='')return;e.append(c.nodeType?c:document.createTextNode(String(c)));});}return e;}
 function safe(u){return /^https?:\/\//i.test(u||'')?u:'';}
-function dt(d,time){if(!d)return '';var o={weekday:'short',day:'numeric',month:'short',year:'numeric'};if(time){o.hour='numeric';o.minute='2-digit';}return new Date(d).toLocaleString('en-GB',o);}
+function dt(d,time){if(!d)return '';var o={weekday:'short',day:'numeric',month:'short',year:'numeric'};if(time){o.hour='numeric';o.minute='2-digit';}var LOC={en:'en-GB',yo:'yo-NG',ig:'ig-NG',ha:'ha-NG',fr:'fr-FR'};return new Date(d).toLocaleString(LOC[TSC_I18N.lang]||'en-GB',o);}
 function paras(t){return String(t||'').split(/\n+/).map(function(x){return x.trim()?h('p',{},x):null;});}
 function list(v){return Array.isArray(v)?v.join(', '):(v||'');}
 function say(t){app.replaceChildren(h('p',{class:'muted'},t));}
@@ -95,7 +98,8 @@ function giveCard(){return h('div',{class:'card',style:'border:1px solid var(--g
 function home(){app.replaceChildren(welcomeCard(),h('p',{class:'muted',style:'text-align:center'},'Loading...'));
 var now=new Date(Date.now()-864e5).toISOString();
 Promise.all([api('devotionals?select=*&order=publish_date.desc&limit=1'),api('programmes?select=*&start_at=gte.'+now+'&order=start_at.asc&limit=1'),api('bookstore_books?select=id,title,cover_url&is_published=eq.true&is_featured=eq.true&order=sort_order.asc&limit=6').catch(function(){return [];})]).then(function(r){
-var d=r[0][0],p=r[1][0],bk=r[2];
+var L0=TSC_I18N.lang;return (r[0][0]&&L0!=='en'?api('devotional_translations?select=title&devotional_id=eq.'+r[0][0].id+'&lang=eq.'+L0+'&status=eq.published').catch(function(){return [];}):Promise.resolve([])).then(function(tt){
+var d=r[0][0],p=r[1][0],bk=r[2];if(d&&tt[0]&&tt[0].title)d=Object.assign({},d,{title:tt[0].title});
 var parts=[
 welcomeCard(),
 d&&h('div',{class:'card'},h('h3',{},'Latest devotional'),h('p',{},d.title),h('p',{class:'muted'},dt(d.publish_date)),h('button',{class:'btn',onclick:function(){go('devo/'+d.id);}},'Read now')),
@@ -104,15 +108,25 @@ p&&h('div',{class:'card'},h('h3',{},'Next programme'),h('p',{},p.title),h('p',{c
 bk&&bk.length&&h('div',{class:'card'},h('h3',{},'Featured books'),h('div',{class:'bstrip'},bk.map(function(b){return h('img',{src:cov(b.cover_url),alt:b.title,onclick:function(){go('book/'+b.id);}});})),h('button',{class:'btn',onclick:function(){go('books');}},'Visit the bookstore')),
 h('div',{class:'card'},h('a',{class:'btn',href:RADIO,target:'_blank',rel:'noopener'},'Listen to TSC Radio'),h('a',{class:'btn alt',href:WA,target:'_blank',rel:'noopener'},'WhatsApp us'))
 ].filter(Boolean);
-app.replaceChildren.apply(app,parts);}).catch(function(e){fail(e,home);app.append(giveCard());});}
+app.replaceChildren.apply(app,parts);});}).catch(function(e){fail(e,home);app.append(giveCard());});}
 function devoList(){say('Loading...');api('devotionals?select=id,title,publish_date,scripture_ref,category&order=publish_date.desc&limit=60').then(function(rows){
 if(!rows.length)return say('No devotionals yet.');
-app.replaceChildren.apply(app,rows.map(function(d){return h('div',{class:'card',onclick:function(){go('devo/'+d.id);}},h('h3',{},d.title),h('p',{class:'muted'},dt(d.publish_date)+(d.scripture_ref?' · '+d.scripture_ref:'')));}));
+var L=TSC_I18N.lang;
+return (L!=='en'?api('devotional_translations?select=devotional_id,title&lang=eq.'+L+'&status=eq.published&devotional_id=in.('+rows.map(function(d){return d.id;}).join(',')+')').catch(function(){return [];}):Promise.resolve([])).then(function(tt){var m={};tt.forEach(function(x){if(x.title)m[x.devotional_id]=x.title;});
+app.replaceChildren.apply(app,rows.map(function(d){return h('div',{class:'card',onclick:function(){go('devo/'+d.id);}},h('h3',{},m[d.id]||d.title),h('p',{class:'muted'},dt(d.publish_date)+(d.scripture_ref?' \u00B7 '+d.scripture_ref:'')));}));});
 }).catch(function(e){fail(e,devoList);});}
-function devoOne(id){say('Loading...');api('devotionals?select=*&id=eq.'+encodeURIComponent(id)).then(function(r){var d=r[0];if(!d)return say('Not found.');
-app.replaceChildren(h('button',{class:'btn alt',onclick:function(){go('devo');}},'Back'),h('div',{class:'card'},h('h2',{},d.title),h('p',{class:'muted'},dt(d.publish_date)),
-d.scripture_ref&&h('p',{class:'q'},d.scripture_ref+(d.scripture_text?': '+d.scripture_text:'')),
-sec('Message',d.message),sec('Application',d.application),sec('Reflection',d.reflection),sec('Prayer',d.prayer),d.related_reading&&h('p',{class:'muted'},'Related reading: '+d.related_reading)));
+var DV=null;
+function devoOne(id){say('Loading...');Promise.all([api('devotionals?select=*&id=eq.'+encodeURIComponent(id)),api('devotional_translations?select=*&devotional_id=eq.'+encodeURIComponent(id)+'&status=eq.published').catch(function(){return [];})]).then(function(r){var d=r[0][0];if(!d)return say('Not found.');
+var trs={};r[1].forEach(function(x){trs[x.lang]=x;});
+var want=DV||TSC_I18N.lang,showing='en',v=d;
+if(want!=='en'&&trs[want]){showing=want;v=trs[want];}
+var avail=['en'].concat(['yo','ig','ha','fr'].filter(function(l){return trs[l];}));
+var chips=avail.length>1?h('div',{class:'chips','data-notranslate':'1'},avail.map(function(l){return h('button',{type:'button',class:'chip'+(showing===l?' on':''),onclick:function(){DV=l;devoOne(id);}},TSC_I18N.name(l));})):null;
+var note=(want!=='en'&&!trs[want])?h('p',{class:'banner'},'This devotional is not yet available in '+TSC_I18N.name(want)+'. Showing the original English version.'):null;
+var ref=v.scripture_ref||'',txt=v.scripture_text||'';
+app.replaceChildren(h('button',{class:'btn alt',onclick:function(){DV=null;go('devo');}},'Back'),h('div',{class:'card'},chips,note,h('h2',{},v.title||d.title),h('p',{class:'muted'},dt(d.publish_date)),
+(ref||txt)&&h('p',{class:'q'},ref+(txt?(ref?': ':'')+txt:'')),
+sec('Message',v.message),sec('Application',v.application),sec('Reflection',v.reflection),sec('Prayer points',v.prayer_points),sec('Prayer',v.prayer),v.related_reading&&h('p',{class:'muted'},'Related reading: '+v.related_reading)));
 }).catch(function(e){fail(e,function(){devoOne(id);});});}
 function prog(){say('Loading...');api('programmes?select=*&order=start_at.asc&limit=40').then(function(rows){
 var now=Date.now()-864e5;var up=rows.filter(function(p){return new Date(p.start_at)>=now;});
@@ -139,7 +153,7 @@ app.replaceChildren(
 h('div',{class:'card'},h('h2',{},'About TSC'),h('p',{},'Tabernacle of Solace Church is led by Apostle Oluwaseun Israel, Founder and Senior Pastor.')),
 h('div',{class:'card'},h('h3',{},'Our vision'),h('p',{},'A tabernacle of solace for the nations, where the broken find comfort, the bound find freedom and the weary find rest.')),
 h('div',{class:'card'},h('h3',{},'Our mission'),h('p',{},'To restore broken souls and renew faith in Jesus Christ through the preaching of the Word, prophetic ministry, deliverance and loving discipleship.')),
-h('div',{class:'card'},h('h3',{},'Meetings'),h('p',{},'Morning Altar: live daily at 6:00am on TSC Radio.'),h('p',{},'Mercy Encounter: every second Sunday of the month at 3pm, Dominion hall, No 76 MKO Abiola Way, behind Henrytee Motors, Ring Road, Ibadan.'),h('a',{class:'btn',href:RADIO,target:'_blank',rel:'noopener'},'TSC Radio')),
+h('div',{class:'card'},h('h3',{},'Meetings'),h('p',{},'Morning Altar: live daily at 5:30am on TSC Radio.'),h('p',{},'Mercy Encounter: every second Sunday of the month at 3pm, Dominion hall, No 76 MKO Abiola Way, behind Henrytee Motors, Ring Road, Ibadan.'),h('a',{class:'btn',href:RADIO,target:'_blank',rel:'noopener'},'TSC Radio')),
 h('div',{class:'card'},h('h3',{},'Contact'),h('p',{},'tabernacleofsolacechurch@gmail.com'),h('a',{class:'btn',href:WA,target:'_blank',rel:'noopener'},'WhatsApp us'),h('a',{class:'btn alt',href:'https://tabernacleofsolacechurch.github.io/',target:'_blank',rel:'noopener'},'Church website'))
 );}
 function v(id){return document.getElementById(id).value.trim();}
@@ -173,6 +187,7 @@ function c(t,d,r){return h('div',{class:'card',onclick:function(){go(r);}},h('h3
 app.replaceChildren(h('div',{class:'card'},h('h2',{},'More from TSC'),h('p',{class:'muted'},'We would love to hear from you.')),
 h('div',{class:'card',onclick:function(){window.open('https://tabernacleofsolacechurch.github.io/bot.html','_blank');}},h('h3',{},'Ask TSC AI'),h('p',{class:'muted'},'Chat with our digital assistant.')),
 c('Bible Reading Plan','Read through the Bible in a year.','plan'),
+h('div',{class:'card',onclick:function(){TSC_I18N.openPicker();}},h('h3',{},'Language'),h('p',{class:'muted','data-notranslate':'1'},TSC_I18N.name(TSC_I18N.lang))),
 h('div',{class:'card',onclick:function(){location.href='give.html';}},h('h3',{},'Give'),h('p',{class:'muted'},'Tithes, offerings and donations, and your giving history.')),
 c('Bookstore','Books by Apostle Oluwaseun Israel.','books'),
 c('Our branches','Find a TSC church near you.','bran'),
@@ -372,6 +387,8 @@ function route(){var p=(location.hash||'#home').slice(1).split('/');var r=p[0];
 var hl=['about','pray','join','nb','radio','aud','gal','test','tform','bran','ctc','coun','plan','books','book'].indexOf(r)>-1?'conn':r;tabs.forEach(function(t){document.getElementById('t-'+t[0]).className=t[0]===hl?'on':'';});
 window.scrollTo(0,0);
 if(r==='devo'&&p[1])devoOne(p[1]);else if(r==='devo')devoList();else if(r==='prog')prog();else if(r==='serm')serm();else if(r==='about')about();else if(r==='conn')conn();else if(r==='pray')fPray();else if(r==='join')fJoin();else if(r==='nb')fNew();else if(r==='radio')radio();else if(r==='aud')aud();else if(r==='gal')gal();else if(r==='test')test();else if(r==='tform')fTest();else if(r==='ctc')fCtc();else if(r==='plan'){pview=0;plan();}else if(r==='coun')fCoun();else if(r==='bran')bran();else if(r==='books')books();else if(r==='book'&&p[1])bookOne(p[1]);else home();}
+TSC_I18N.mountButton(document.getElementById('langbtn'));
+TSC_I18N.onChange(function(){DV=null;var q=(location.hash||'#home').slice(1).split('/')[0];if(q===''||q==='home'||q==='devo'||q==='conn')route();});
 window.addEventListener('hashchange',route);route();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script></body></html>
