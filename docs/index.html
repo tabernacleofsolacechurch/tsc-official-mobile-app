@@ -90,19 +90,20 @@ b.description&&h('div',{style:'margin-top:8px'},paras(b.description)),
 u?h('div',{style:'text-align:center;margin-top:10px'},h('a',{class:'btn',href:u,target:'_blank',rel:'noopener'},'BUY NOW')):h('p',{class:'muted',style:'text-align:center'},'Purchase link coming soon.'),
 h('p',{class:'muted',style:'text-align:center;margin-top:8px'},'Payment opens securely on Selar.')));
 }).catch(function(e){fail(e,function(){bookOne(id);});});}
-function home(){say('Loading...');
+function giveCard(){return h('div',{class:'card',style:'border:1px solid var(--gold);border-top:4px solid var(--gold);text-align:center'},h('p',{class:'muted',style:'letter-spacing:.12em'},'TABERNACLE OF SOLACE CHURCH'),h('h2',{style:'letter-spacing:.06em;margin:4px 0'},'GIVE WITH PURPOSE'),h('p',{class:'muted'},'Tithes, offerings, seeds of faith and donations, paid securely through Paystack.'),h('button',{class:'btn',onclick:function(){location.href='give.html';}},'Give Now'));}
+function home(){app.replaceChildren(giveCard(),h('p',{class:'muted',style:'text-align:center'},'Loading...'));
 var now=new Date(Date.now()-864e5).toISOString();
 Promise.all([api('devotionals?select=*&order=publish_date.desc&limit=1'),api('programmes?select=*&start_at=gte.'+now+'&order=start_at.asc&limit=1'),api('bookstore_books?select=id,title,cover_url&is_published=eq.true&is_featured=eq.true&order=sort_order.asc&limit=6').catch(function(){return [];})]).then(function(r){
 var d=r[0][0],p=r[1][0],bk=r[2];
 var parts=[
+giveCard(),
 h('div',{class:'card'},h('h2',{},'Welcome'),h('p',{},'A tabernacle of solace for the nations, where the broken find comfort, the bound find freedom and the weary find rest.')),
 d&&h('div',{class:'card'},h('h3',{},'Latest devotional'),h('p',{},d.title),h('p',{class:'muted'},dt(d.publish_date)),h('button',{class:'btn',onclick:function(){go('devo/'+d.id);}},'Read now')),
 p&&h('div',{class:'card'},h('h3',{},'Next programme'),h('p',{},p.title),h('p',{class:'muted'},dt(p.start_at,1)),h('button',{class:'btn',onclick:function(){go('prog');}},'See programmes')),
-h('div',{class:'card',style:'border-top:3px solid var(--gold)'},h('h3',{},'Give with purpose'),h('p',{class:'muted'},'Tithes, offerings, seeds and donations, paid securely through Paystack.'),h('button',{class:'btn',onclick:function(){location.href='give.html';}},'Give now')),
 bk&&bk.length&&h('div',{class:'card'},h('h3',{},'Featured books'),h('div',{class:'bstrip'},bk.map(function(b){return h('img',{src:cov(b.cover_url),alt:b.title,onclick:function(){go('book/'+b.id);}});})),h('button',{class:'btn',onclick:function(){go('books');}},'Visit the bookstore')),
 h('div',{class:'card'},h('a',{class:'btn',href:RADIO,target:'_blank',rel:'noopener'},'Listen to TSC Radio'),h('a',{class:'btn alt',href:WA,target:'_blank',rel:'noopener'},'WhatsApp us'))
 ].filter(Boolean);
-app.replaceChildren.apply(app,parts);}).catch(function(e){fail(e,home);});}
+app.replaceChildren.apply(app,parts);}).catch(function(e){fail(e,home);app.prepend(giveCard());});}
 function devoList(){say('Loading...');api('devotionals?select=id,title,publish_date,scripture_ref,category&order=publish_date.desc&limit=60').then(function(rows){
 if(!rows.length)return say('No devotionals yet.');
 app.replaceChildren.apply(app,rows.map(function(d){return h('div',{class:'card',onclick:function(){go('devo/'+d.id);}},h('h3',{},d.title),h('p',{class:'muted'},dt(d.publish_date)+(d.scripture_ref?' · '+d.scripture_ref:'')));}));

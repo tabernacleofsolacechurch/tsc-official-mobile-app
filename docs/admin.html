@@ -26,6 +26,8 @@ main{padding:10px 16px;max-width:680px;margin:auto}
 <body>
 <header><img src="tsc-logo.png" alt="TSC"><h1>Staff Dashboard</h1></header>
 <main id="app"></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 var BASE='https://kniksxocjsuqghydipmg.supabase.co';
 var KEY='sb_publishable_d_CZpD5xT8TPeg10c07Jog_QoqJ_qan';
@@ -56,19 +58,19 @@ app.replaceChildren(h('p',{class:'muted'},'Loading...'));
 rest('profiles?select=roles,active&id=eq.'+S.user.id).then(function(p){p=p&&p[0];
 if(!p||!p.active||!p.roles||!p.roles.length){S=null;save();showLogin('This account does not have dashboard access.');return;}
 ME=p;loadAll();}).catch(function(e){S=null;save();showLogin(e.message);});}
-var T=[['overview','Overview'],['prayer_requests','Prayer'],['members','Members'],['new_believer_requests','New believers'],['devotionals','Devotionals'],['programmes','Programmes'],['sermons','Sermons'],['testimonies','Testimonies'],['contact_enquiries','Enquiries'],['gallery_items','Gallery'],['counselling_requests','Counselling'],['finance_records','Finance'],['reports','Reports'],['branches','Branches'],['staff_members','Staff'],['payroll_records','Payroll'],['trustees','Trustees'],['governance_records','Governance'],['branch_reports','Branch reports'],['community','Community'],['bookstore','Books'],['team','Team']];
+var T=[['overview','Overview'],['prayer_requests','Prayer'],['members','Members'],['new_believer_requests','New believers'],['devotionals','Devotionals'],['programmes','Programmes'],['sermons','Sermons'],['testimonies','Testimonies'],['contact_enquiries','Enquiries'],['gallery_items','Gallery'],['counselling_requests','Counselling'],['finance_records','Finance'],['reports','Reports'],['branches','Branches'],['staff_members','Staff'],['payroll_records','Payroll'],['trustees','Trustees'],['governance_records','Governance'],['branch_reports','Branch reports'],['community','Community'],['bookstore','Books'],['giving','Giving'],['team','Team']];
 var OR={branch_reports:'period.desc',trustees:'full_name.asc',governance_records:'meeting_date.desc.nullslast',staff_members:'full_name.asc',payroll_records:'period.desc',branches:'name.asc',finance_records:'entry_date.desc',devotionals:'publish_date.desc',programmes:'start_at.desc',sermons:'preached_on.desc'};
 var ST={counselling_requests:['new','assigned','scheduled','closed'],testimonies:['pending','published','rejected'],contact_enquiries:['new','contacted','closed'],prayer_requests:['new','received','assigned','followed_up','closed'],members:['new_registration','contacted','active'],new_believer_requests:['new','contacted','followed_up','closed']};
 function isNew(r){return r.status==='new'||r.status==='new_registration'||r.status==='pending';}
-function loadAll(){Promise.all(T.map(function(t){if(t[0]==='reports'||t[0]==='team'||t[0]==='overview'||t[0]==='community'||t[0]==='bookstore')return Promise.resolve();return rest(t[0]+'?select=*&order='+(OR[t[0]]||'created_at.desc')+'&limit=300').then(function(r){D[t[0]]=r||[];D[t[0]+'_err']='';}).catch(function(e){D[t[0]]=[];D[t[0]+'_err']=e.message;});})).then(function(){render();cmBadge();});}
+function loadAll(){Promise.all(T.map(function(t){if(t[0]==='reports'||t[0]==='team'||t[0]==='overview'||t[0]==='community'||t[0]==='bookstore'||t[0]==='giving')return Promise.resolve();return rest(t[0]+'?select=*&order='+(OR[t[0]]||'created_at.desc')+'&limit=300').then(function(r){D[t[0]]=r||[];D[t[0]+'_err']='';}).catch(function(e){D[t[0]]=[];D[t[0]+'_err']=e.message;});})).then(function(){render();cmBadge();});}
 var tabsEl=h('div',{}),listEl=h('div',{});
 function out(){S=null;save();showLogin();}
 function render(){if(!canSee(cur)){var v0=vis()[0];if(v0)cur=v0[0];}app.replaceChildren(
 h('div',{class:'card'},h('p',{class:'muted'},'Signed in as '+S.user.email+' ('+ME.roles.join(', ')+')'),h('button',{class:'btn alt',onclick:out},'Sign out'),h('button',{class:'btn alt',onclick:loadAll},'Refresh')),tabsEl,listEl);drawTabs();drawList();}
-var TV={prayer_requests:['pastoral_admin'],members:['pastoral_admin'],new_believer_requests:['pastoral_admin'],counselling_requests:['pastoral_admin'],contact_enquiries:['pastoral_admin','events_admin'],testimonies:['pastoral_admin','content_editor'],devotionals:['content_editor'],sermons:['content_editor'],programmes:['content_editor','events_admin'],gallery_items:['content_editor','events_admin'],finance_records:['finance_admin'],staff_members:['finance_admin'],payroll_records:['finance_admin'],branch_reports:['finance_admin'],community:['community_admin','community_moderator'],bookstore:['bookstore_admin'],team:[],overview:['pastoral_admin','content_editor','events_admin','finance_admin']};
+var TV={prayer_requests:['pastoral_admin'],members:['pastoral_admin'],new_believer_requests:['pastoral_admin'],counselling_requests:['pastoral_admin'],contact_enquiries:['pastoral_admin','events_admin'],testimonies:['pastoral_admin','content_editor'],devotionals:['content_editor'],sermons:['content_editor'],programmes:['content_editor','events_admin'],gallery_items:['content_editor','events_admin'],finance_records:['finance_admin'],staff_members:['finance_admin'],payroll_records:['finance_admin'],branch_reports:['finance_admin'],community:['community_admin','community_moderator'],bookstore:['bookstore_admin'],giving:['finance_admin'],team:[],overview:['pastoral_admin','content_editor','events_admin','finance_admin']};
 function canSee(k){var r=(ME&&ME.roles)||[];if(r.indexOf('super_admin')>-1)return true;return (TV[k]||[]).some(function(x){return r.indexOf(x)>-1;});}
 function vis(){return T.filter(function(t){return canSee(t[0]);});}
-var RL=[['super_admin','Super admin (everything)'],['pastoral_admin','Pastoral: prayer, members, new believers, counselling'],['content_editor','Content: devotionals, sermons, gallery, testimonies'],['events_admin','Events: programmes, gallery, enquiries'],['community_admin','Community: full control (reports, members, topics, guidelines, announcements)'],['community_moderator','Community: review reports and restrict members'],['bookstore_admin','Bookstore: add, edit and publish books'],['finance_admin','Finance (coming soon)']];
+var RL=[['super_admin','Super admin (everything)'],['pastoral_admin','Pastoral: prayer, members, new believers, counselling'],['content_editor','Content: devotionals, sermons, gallery, testimonies'],['events_admin','Events: programmes, gallery, enquiries'],['community_admin','Community: full control (reports, members, topics, guidelines, announcements)'],['community_moderator','Community: review reports and restrict members'],['bookstore_admin','Bookstore: add, edit and publish books'],['finance_admin','Finance: giving dashboard, reports, categories and corrections']];
 var TEAM=null,TERR='',CS={sub:'reports',q:''};
 function loadTeam(){rest('rpc/admin_list_staff',{method:'POST',body:'{}'}).then(function(r){TEAM=r||[];TERR='';drawTeam();}).catch(function(e){TEAM=[];TERR=e.message;drawTeam();});}
 function staffCard(s,adding){
@@ -376,7 +378,7 @@ list.forEach(function(b){var p=BRP[b.id],locked=p&&p.locked_until&&new Date(p.lo
 parts.push(h('div',{class:'card'},h('p',{class:'nm'},b.name),h('p',{class:'muted'},b.status==='published'?'Listed in the app':'Not listed yet (status: '+b.status+'). A branch must be published to sign in.'),h('p',{},p?'PIN set on '+new Date(p.pin_set_at).toLocaleDateString('en-GB'):'No PIN yet'),locked&&h('p',{class:'err'},'Locked after wrong attempts. Create a new PIN to unlock.'),h('button',{class:'btn',type:'button',onclick:function(){bGenPin(b);}},p?'Create new PIN':'Create PIN')));});
 listEl.replaceChildren.apply(listEl,parts);}
 function drawTabs(){tabsEl.replaceChildren(h('div',{style:'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px'},vis().map(function(t){var n=(D[t[0]]||[]).filter(isNew).length;return h('button',{class:'btn'+(t[0]===cur?'':' alt'),onclick:function(){cur=t[0];flt='all';drawTabs();drawList();}},t[1]+(n?' ('+n+' new)':''));})));}
-function drawList(){if(cur==='community'){drawCommunity();return;}if(cur==='bookstore'){drawBooks();return;}if(cur==='branch_reports'){drawBR();return;}if(cur==='trustees'){drawTrustees();return;}if(cur==='governance_records'){drawGov();return;}if(cur==='staff_members'){drawStaff();return;}if(cur==='payroll_records'){drawPay();return;}if(cur==='reports'){drawReports();return;}if(cur==='finance_records'){drawFin();return;}if(cur==='overview'){drawOverview();return;}if(cur==='team'){drawTeam();return;}if(cur==='testimonies'){drawTest();return;}if(CT.indexOf(cur)>-1){drawContent();return;}var rows=D[cur]||[];var all=ST[cur].slice();rows.forEach(function(r){if(r.status&&all.indexOf(r.status)<0)all.push(r.status);});
+function drawList(){if(cur==='community'){drawCommunity();return;}if(cur==='bookstore'){drawBooks();return;}if(cur==='giving'){drawGiving();return;}if(cur==='branch_reports'){drawBR();return;}if(cur==='trustees'){drawTrustees();return;}if(cur==='governance_records'){drawGov();return;}if(cur==='staff_members'){drawStaff();return;}if(cur==='payroll_records'){drawPay();return;}if(cur==='reports'){drawReports();return;}if(cur==='finance_records'){drawFin();return;}if(cur==='overview'){drawOverview();return;}if(cur==='team'){drawTeam();return;}if(cur==='testimonies'){drawTest();return;}if(CT.indexOf(cur)>-1){drawContent();return;}var rows=D[cur]||[];var all=ST[cur].slice();rows.forEach(function(r){if(r.status&&all.indexOf(r.status)<0)all.push(r.status);});
 var f=h('select',{class:'in'},[h('option',{value:'all'},'All statuses')].concat(all.map(function(s){return h('option',{value:s},s.replace(/_/g,' '));})));
 f.value=flt;f.addEventListener('change',function(){flt=f.value;drawList();});
 var shown=rows.filter(function(r){return flt==='all'||r.status===flt;});
@@ -593,6 +595,155 @@ h('button',{class:'btn alt',type:'button',onclick:function(){open=!open;if(open&
 return h('div',{class:'card'},head,body);}
 listEl.replaceChildren.apply(listEl,[h('p',{class:'muted',style:'margin-bottom:8px'},'Books appear in the app bookstore. Cover images up to 3 MB. Hide a book by unticking Published.'),addBox].concat(rows.map(row)));
 }).catch(function(e){listEl.replaceChildren(h('p',{class:'err'},'Could not load books: '+e.message));});}
+
+var GV={sub:'overview',live:true,rows:null,cats:null,f:{q:'',status:'',cat:'',from:'',to:'',mode:'live'},ry:'',rm:''};
+var GV_ICONS=['coins','gift','sun','sprout','star','globe','building','heart','hands'];
+var GV_MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+function gvMoney(c){var n=(Number(c)||0)/100;return '\u20A6'+n.toLocaleString('en-NG',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2});}
+function gvPlain(c){return 'NGN '+((Number(c)||0)/100).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function gvCents(a){return Math.round(Number(a)*100);}
+function gvWhen(d){return d?new Date(d).toLocaleString('en-GB',{timeZone:'Africa/Lagos',day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'}):'';}
+function gvDay(d){return new Date(d).toLocaleDateString('en-CA',{timeZone:'Africa/Lagos'});}
+function gvWeekStart(day){var d=new Date(day+'T00:00:00Z'),wd=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-wd);return d.toISOString().slice(0,10);}
+function gvModeQ(){return GV.live?'&mode=eq.live':'';}
+function gvFetchAll(path){var out=[],off=0;function page(){return rest(path+'&limit=1000&offset='+off).then(function(r){r=r||[];out=out.concat(r);if(r.length===1000&&off<19000){off+=1000;return page();}return out;});}return page();}
+function gvTotals(rows,todayStr){var today=todayStr||gvDay(new Date()),wk=gvWeekStart(today),mo=today.slice(0,7);var t={all:0,n:0,today:0,week:0,month:0,tithe:0,offering:0,donation:0,cats:{}};
+rows.forEach(function(r){var a=gvCents(r.amount),d=gvDay(r.paid_at||r.created_at);t.all+=a;t.n++;if(d===today)t.today+=a;if(d>=wk&&d<=today)t.week+=a;if(d.slice(0,7)===mo)t.month+=a;
+var c=r.category_name;t.cats[c]=t.cats[c]||{n:0,sum:0};t.cats[c].n++;t.cats[c].sum+=a;
+if(c==='Tithe')t.tithe+=a;else if(c==='Offering'||c==='Thanksgiving Offering')t.offering+=a;else if(c==='General Donation')t.donation+=a;});return t;}
+function gvCsvCell(v){v=v==null?'':String(v);if(/^[=+\-@\t\r]/.test(v)&&!/^-?\d+(\.\d+)?$/.test(v))v="'"+v;return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
+function gvCsv(name,rows){var csv='\ufeff'+rows.map(function(r){return r.map(gvCsvCell).join(',');}).join('\r\n');var b=new Blob([csv],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name+'.csv';document.body.append(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},800);}
+function gvXlsx(name,sheets){if(!window.XLSX){window.alert('The Excel tool could not load. Check your internet connection and try again.');return;}var wb=XLSX.utils.book_new();sheets.forEach(function(s){XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(s.rows),s.name.slice(0,31));});XLSX.writeFile(wb,name+'.xlsx');}
+function gvTxRow(t){return [gvWhen(t.paid_at||t.created_at),t.receipt_no||'',t.reference,t.donor_name,t.is_anonymous?'Yes':'No',t.donor_email,t.donor_phone||'',t.category_name,Number(t.amount),t.currency,t.status,t.channel||'',t.mode,t.message||''];}
+var GV_TXH=['Date and time (Lagos)','Receipt number','Reference','Donor name','Anonymous','Email','Phone','Category','Amount','Currency','Status','Payment method','Mode','Message'];
+function gvStat(label,val,sub,warn){return h('div',{class:'card',style:'margin:0;'+(warn?'border-color:#c0392b':'')},h('p',{class:'muted'},label),h('p',{style:'font-size:22px;font-weight:700;color:var(--gold)'},val),sub&&h('p',{class:'muted'},sub));}
+function gvGetCats(force){if(GV.cats&&!force)return Promise.resolve(GV.cats);return rest('giving_categories?select=*&order=sort_order.asc').then(function(r){GV.cats=r||[];return GV.cats;});}
+function drawGiving(){
+var subs=[['overview','Overview'],['tx','Transactions'],['reports','Reports'],['cats','Categories'],['audit','Audit log']];
+var box=h('div',{});
+var modeBtn=h('button',{class:'btn alt',type:'button',onclick:function(){GV.live=!GV.live;GV.rows=null;drawGiving();}},GV.live?'Showing live payments only. Tap to include test.':'Showing live and test payments. Tap for live only.');
+listEl.replaceChildren(h('div',{style:'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px'},subs.map(function(x){return h('button',{class:'btn'+(GV.sub===x[0]?'':' alt'),type:'button',onclick:function(){GV.sub=x[0];drawGiving();}},x[1]);})),modeBtn,box);
+({overview:gvOverview,tx:gvTx,reports:gvReports,cats:gvCategories,audit:gvAudit}[GV.sub]||gvOverview)(box);}
+function gvErr(box,m,e){box.replaceChildren(h('p',{class:'err'},m+': '+(e&&e.message?e.message:e)));}
+function gvOverview(box){
+box.replaceChildren(h('p',{class:'muted'},'Loading...'));
+var ago=new Date(Date.now()-90*864e5).toISOString();
+Promise.all([
+gvFetchAll('giving_transactions?select=amount,category_name,status,mode,paid_at,created_at&status=eq.success'+gvModeQ()+'&order=paid_at.desc'),
+rest('giving_transactions?select=status&status=in.(pending,failed,abandoned,flagged)&created_at=gte.'+encodeURIComponent(ago)+gvModeQ()+'&limit=1000'),
+rest('giving_transactions?select=id,donor_name,is_anonymous,category_name,amount,paid_at,mode&status=eq.success'+gvModeQ()+'&order=paid_at.desc&limit=10')
+]).then(function(r){GV.rows=r[0];var t=gvTotals(r[0]),st={pending:0,failed:0,abandoned:0,flagged:0};(r[1]||[]).forEach(function(x){st[x.status]++;});
+var cats=Object.keys(t.cats).sort(function(a,b){return t.cats[b].sum-t.cats[a].sum;});
+box.replaceChildren(
+h('div',{style:'display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px'},
+gvStat('Total verified',gvMoney(t.all),t.n+' gifts'),gvStat('Tithes',gvMoney(t.tithe)),gvStat('Offerings',gvMoney(t.offering),'Offering and Thanksgiving'),gvStat('Donations',gvMoney(t.donation),'General Donation'),
+gvStat('Today',gvMoney(t.today)),gvStat('This week',gvMoney(t.week),'Monday to Sunday'),gvStat('This month',gvMoney(t.month)),gvStat('Pending',String(st.pending),'last 90 days'),
+gvStat('Failed',String(st.failed)),gvStat('Abandoned',String(st.abandoned)),gvStat('Flagged for review',String(st.flagged),st.flagged?'Check Transactions':'',st.flagged>0)),
+h('div',{class:'card'},h('h3',{},'Contributions by category'),cats.length?cats.map(function(c){var pct=t.all?Math.round(t.cats[c].sum*100/t.all):0;return h('div',{style:'margin:10px 0'},h('div',{style:'display:flex;justify-content:space-between;gap:8px'},h('span',{},c+' ('+t.cats[c].n+')'),h('b',{},gvMoney(t.cats[c].sum))),h('div',{style:'height:6px;background:#12203b;border-radius:3px;margin-top:4px'},h('div',{style:'height:6px;border-radius:3px;background:var(--gold);width:'+pct+'%'})));}):h('p',{class:'muted'},'No verified contributions yet.')),
+h('div',{class:'card'},h('h3',{},'Recent successful'),(r[2]||[]).length?(r[2]).map(function(x){return h('div',{style:'padding:8px 0;border-top:1px solid #3a4d78;cursor:pointer',onclick:function(){GV.sub='tx';gvDetail(x.id);}},h('div',{style:'display:flex;justify-content:space-between;gap:8px'},h('span',{},x.donor_name+(x.is_anonymous?' (anonymous)':'')+(x.mode==='test'?' [test]':'')),h('b',{},gvMoney(gvCents(x.amount)))),h('p',{class:'muted'},x.category_name+' - '+gvWhen(x.paid_at)));}):h('p',{class:'muted'},'Nothing yet.')),
+h('p',{class:'muted'},'Totals count only payments confirmed by Paystack. Tithes is the Tithe category. Offerings is Offering plus Thanksgiving Offering. Donations is General Donation. Every category is listed above.'));
+}).catch(function(e){gvErr(box,'Could not load the dashboard',e);});}
+function gvTx(box){
+var F=GV.f;
+var q=h('input',{class:'in',placeholder:'Search name, email, phone, reference or receipt',maxlength:'60'}),stt=h('select',{class:'in'},[['','All statuses'],['success','Successful'],['pending','Pending'],['failed','Failed'],['abandoned','Abandoned'],['flagged','Flagged']].map(function(x){return h('option',{value:x[0]},x[1]);})),cat=h('select',{class:'in'},h('option',{value:''},'All categories')),
+fr=h('input',{class:'in',type:'date'}),to=h('input',{class:'in',type:'date'}),md=h('select',{class:'in'},[['live','Live payments'],['test','Test payments'],['all','Live and test']].map(function(x){return h('option',{value:x[0]},x[1]);}));
+q.value=F.q;stt.value=F.status;fr.value=F.from;to.value=F.to;md.value=F.mode;
+var out=h('div',{}),tools=h('div',{});
+gvGetCats().then(function(cs){cs.forEach(function(c){cat.append(h('option',{value:c.name},c.name));});cat.value=F.cat;}).catch(function(){});
+var rowsNow=[];
+function load(){F.q=q.value;F.status=stt.value;F.cat=cat.value;F.from=fr.value;F.to=to.value;F.mode=md.value;
+out.replaceChildren(h('p',{class:'muted'},'Loading...'));tools.replaceChildren();
+var p='giving_transactions?select=*&order=created_at.desc&limit=500';
+if(F.status)p+='&status=eq.'+F.status;if(F.cat)p+='&category_name=eq.'+encodeURIComponent(F.cat);if(F.mode!=='all')p+='&mode=eq.'+F.mode;
+if(F.from)p+='&created_at=gte.'+encodeURIComponent(F.from+'T00:00:00+01:00');if(F.to)p+='&created_at=lte.'+encodeURIComponent(F.to+'T23:59:59.999+01:00');
+var s=F.q.trim().replace(/[^A-Za-z0-9@._ +-]/g,'');if(s)p+='&or=('+['donor_name','donor_email','donor_phone','reference','receipt_no'].map(function(c){return c+'.ilike.*'+encodeURIComponent(s)+'*';}).join(',')+')';
+rest(p).then(function(rows){rowsNow=rows||[];var tot=0;rowsNow.forEach(function(t){if(t.status==='success')tot+=gvCents(t.amount);});
+tools.replaceChildren(h('p',{class:'muted'},rowsNow.length+' records'+(rowsNow.length===500?' (latest 500 shown, narrow the dates to see more)':'')+'. Successful total: '+gvMoney(tot)),
+h('div',{style:'display:flex;gap:8px;flex-wrap:wrap'},h('button',{class:'btn alt',type:'button',onclick:function(){gvCsv('tsc-giving-'+gvDay(new Date()),[GV_TXH].concat(rowsNow.map(gvTxRow)));}},'Export CSV'),h('button',{class:'btn alt',type:'button',onclick:function(){gvXlsx('tsc-giving-'+gvDay(new Date()),[{name:'Giving',rows:[GV_TXH].concat(rowsNow.map(gvTxRow))}]);}},'Export Excel')));
+out.replaceChildren.apply(out,rowsNow.length?rowsNow.map(function(t){var ok=t.status==='success';return h('div',{class:'card',style:'cursor:pointer',onclick:function(){gvDetail(t.id);}},h('div',{style:'display:flex;justify-content:space-between;gap:8px'},h('p',{class:'nm'},t.donor_name+(t.is_anonymous?' (anonymous)':'')+(t.mode==='test'?' [test]':'')),h('b',{},gvMoney(gvCents(t.amount)))),h('p',{class:'muted'},t.category_name+' - '+gvWhen(t.paid_at||t.created_at)),h('p',{class:'muted'},t.reference),h('p',{style:'color:'+(ok?'#9be7a8':(t.status==='flagged'?'#ff9a9a':'#f2c879'))},t.status));}):[h('p',{class:'muted'},'No records match.')]);
+}).catch(function(e){gvErr(out,'Could not load transactions',e);});}
+q.addEventListener('keydown',function(e){if(e.key==='Enter')load();});
+box.replaceChildren(h('div',{class:'card'},q,h('div',{style:'height:8px'}),stt,h('div',{style:'height:8px'}),cat,h('div',{style:'height:8px'}),md,h('p',{class:'muted',style:'margin-top:8px'},'From and to date (Lagos time)'),h('div',{style:'display:flex;gap:8px'},fr,to),h('button',{class:'btn',type:'button',onclick:load},'Search')),tools,out);load();}
+function gvPdf(t){
+var logoP=fetch('tsc-logo.png').then(function(r){return r.blob();}).then(function(b){return new Promise(function(res){var fr=new FileReader();fr.onload=function(){res(fr.result);};fr.onerror=function(){res(null);};fr.readAsDataURL(b);});}).catch(function(){return null;});
+logoP.then(function(logo){if(!window.jspdf){window.alert('The PDF tool could not load. Check your internet connection and try again.');return;}
+var doc=new window.jspdf.jsPDF({unit:'pt',format:'a5'}),W=doc.internal.pageSize.getWidth();
+doc.setFillColor(27,42,74);doc.rect(0,0,W,96,'F');doc.setFillColor(212,175,55);doc.rect(0,96,W,4,'F');
+if(logo){try{doc.addImage(logo,'PNG',W/2-26,10,52,52);}catch(e){}}
+doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('TABERNACLE OF SOLACE CHURCH',W/2,76,{align:'center'});doc.setTextColor(212,175,55);doc.setFontSize(10);doc.text('GIVING RECEIPT',W/2,90,{align:'center'});
+var y=130;doc.setTextColor(81,96,127);doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text('Receipt number',W/2,y,{align:'center'});doc.setTextColor(27,42,74);doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text(String(t.receipt_no||''),W/2,y+15,{align:'center'});
+doc.setFontSize(24);doc.text(gvPlain(gvCents(t.amount)),W/2,y+52,{align:'center'});
+if(t.mode==='test'){doc.setTextColor(180,40,40);doc.setFontSize(10);doc.text('TEST PAYMENT. NO REAL MONEY WAS TAKEN.',W/2,y+70,{align:'center'});}
+var rows=[['Donor',t.donor_name],['Giving category',t.category_name],['Reference',t.reference],['Date and time',gvWhen(t.paid_at)],['Payment status','Successful']];if(t.channel)rows.push(['Payment method',t.channel]);
+var ry=y+96;rows.forEach(function(x){doc.setTextColor(81,96,127);doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text(x[0],34,ry);doc.setTextColor(27,42,74);doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text(doc.splitTextToSize(String(x[1]),200),W-34,ry,{align:'right'});doc.setDrawColor(214,221,232);doc.line(34,ry+8,W-34,ry+8);ry+=26;});
+doc.setTextColor(81,96,127);doc.setFont('helvetica','italic');doc.setFontSize(9);doc.text(doc.splitTextToSize('Thank you for your generosity. This receipt confirms a payment verified by our payment provider.',W-68),W/2,ry+16,{align:'center'});
+doc.save('TSC-receipt-'+(t.receipt_no||t.reference)+'.pdf');});}
+function gvDetail(id){
+listEl.replaceChildren(h('p',{class:'muted'},'Loading...'));
+Promise.all([rest('giving_transactions?select=*&id=eq.'+encodeURIComponent(id)),rest('giving_audit_log?select=*&transaction_id=eq.'+encodeURIComponent(id)+'&order=created_at.desc'),gvGetCats()]).then(function(r){
+var t=(r[0]||[])[0];if(!t){drawGiving();return;}var audits=r[1]||[],cats=r[2]||[];
+function row(k,v){return h('tr',{},h('td',{style:'opacity:.75;padding:6px 8px 6px 0;vertical-align:top'},k),h('td',{style:'padding:6px 0;overflow-wrap:anywhere'},v==null||v===''?'-':String(v)));}
+var msg=h('p',{class:'muted'});
+var fld=h('select',{class:'in'},[['category','Giving category'],['donor_name','Donor name'],['donor_email','Donor email'],['donor_phone','Donor phone']].map(function(x){return h('option',{value:x[0]},x[1]);}));
+var val=h('input',{class:'in',maxlength:'160'}),catSel=h('select',{class:'in'},cats.map(function(c){return h('option',{value:c.id},c.name);})),why=h('textarea',{class:'in',rows:'3',maxlength:'300',placeholder:'Reason for this correction (at least 10 characters). It is saved in the audit log.'});
+var valBox=h('div',{});function paintVal(){valBox.replaceChildren(fld.value==='category'?catSel:val);}fld.addEventListener('change',paintVal);paintVal();
+var go=h('button',{class:'btn',type:'button'},'Save correction');
+go.addEventListener('click',function(){var nv=fld.value==='category'?catSel.value:val.value.trim();if(!nv){msg.textContent='Enter the corrected value.';return;}if(why.value.trim().length<10){msg.textContent='Please give a reason of at least 10 characters.';return;}
+if(!window.confirm('Save this correction? It will be recorded in the audit log with your reason.'))return;go.disabled=true;msg.textContent='Saving...';
+rest('rpc/giving_correct',{method:'POST',body:JSON.stringify({p_id:t.id,p_field:fld.value,p_new:nv,p_reason:why.value.trim()})}).then(function(){gvDetail(t.id);}).catch(function(e){go.disabled=false;msg.textContent='Could not save: '+e.message;});});
+var chk=h('button',{class:'btn alt',type:'button',onclick:function(){msg.textContent='Checking with Paystack...';fetch(BASE+'/functions/v1/giving-/verify?reference='+encodeURIComponent(t.reference),{headers:{apikey:KEY}}).then(function(x){return x.json();}).then(function(j){msg.textContent='Paystack says: '+(j.status||j.error);setTimeout(function(){gvDetail(t.id);},1200);}).catch(function(){msg.textContent='Could not reach the payment service.';});}},'Re-check with Paystack');
+listEl.replaceChildren(h('button',{class:'btn alt',type:'button',onclick:drawGiving},'Back'),
+h('div',{class:'card'},h('h3',{},gvMoney(gvCents(t.amount))+' - '+t.category_name),
+h('table',{style:'width:100%;border-collapse:collapse'},[row('Status',t.status),row('Mode',t.mode),row('Donor',t.donor_name+(t.is_anonymous?' (gave anonymously)':'')),row('Email',t.donor_email),row('Phone',t.donor_phone),row('Message',t.message),row('Reference',t.reference),row('Receipt number',t.receipt_no),row('Created',gvWhen(t.created_at)),row('Paid',gvWhen(t.paid_at)),row('Payment method',t.channel),row('Paystack id',t.gateway_id),row('Paystack response',t.gateway_response||t.failure_reason),row('Member account',t.user_id?'Signed in member':'Visitor'),row('Ledger',t.mode==='live'?(t.ledger_synced===true?'Recorded in finance records':(t.ledger_synced===false?'NOT recorded: '+(t.ledger_error||''):'Not applicable')):'Test payments are not recorded')]),
+h('div',{style:'margin-top:10px'},t.status==='success'?h('button',{class:'btn',type:'button',onclick:function(){gvPdf(t);}},'Download receipt PDF'):chk)),
+h('div',{class:'card'},h('h3',{},'Correct a record'),h('p',{class:'muted'},'Amounts, dates, references and payment status can never be edited, because they come from Paystack. You can correct the category or the donor details. Every correction is logged with your name and reason.'),fld,h('div',{style:'height:8px'}),valBox,h('div',{style:'height:8px'}),why,msg,go),
+h('div',{class:'card'},h('h3',{},'Correction history'),audits.length?audits.map(function(a){return h('p',{class:'muted',style:'margin:6px 0'},gvWhen(a.created_at)+' - '+a.actor_name+': '+String(a.action).replace(/_/g,' ')+' from "'+((a.before_data||{}).value||'')+'" to "'+((a.after_data||{}).value||'')+'". Reason: '+a.reason);}):h('p',{class:'muted'},'No corrections.')));
+}).catch(function(e){gvErr(listEl,'Could not load this payment',e);});}
+function gvTable(head,rows){return h('table',{style:'width:100%;border-collapse:collapse'},h('tr',{},head.map(function(x,i){return h('th',{style:'text-align:'+(i?'right':'left')+';padding:6px 4px;border-bottom:1px solid #3a4d78;color:var(--gold)'},x);})),rows.map(function(r){return h('tr',{},r.map(function(x,i){return h('td',{style:'text-align:'+(i?'right':'left')+';padding:6px 4px;border-bottom:1px solid #24365c'},x);}));}));}
+function gvReports(box){
+box.replaceChildren(h('p',{class:'muted'},'Loading...'));
+(GV.rows?Promise.resolve(GV.rows):gvFetchAll('giving_transactions?select=amount,category_name,status,mode,paid_at,created_at&status=eq.success'+gvModeQ()+'&order=paid_at.desc')).then(function(rows){GV.rows=rows;
+var thisYear=gvDay(new Date()).slice(0,4),years={};years[thisYear]=1;rows.forEach(function(r){years[gvDay(r.paid_at||r.created_at).slice(0,4)]=1;});
+var ys=Object.keys(years).sort().reverse();if(!GV.ry||!years[GV.ry])GV.ry=thisYear;
+var ysel=h('select',{class:'in'},ys.map(function(y){return h('option',{value:y},y);})),msel=h('select',{class:'in'},h('option',{value:''},'Whole year'),GV_MONTHS.map(function(m,i){return h('option',{value:('0'+(i+1)).slice(-2)},m);}));
+ysel.value=GV.ry;msel.value=GV.rm;
+function draw(){GV.ry=ysel.value;GV.rm=msel.value;var pre=GV.ry+(GV.rm?'-'+GV.rm:'');
+var sel=rows.filter(function(r){return gvDay(r.paid_at||r.created_at).indexOf(pre)===0;});
+var cats={},per={},total=0;sel.forEach(function(r){var a=gvCents(r.amount),c=r.category_name,d=gvDay(r.paid_at||r.created_at),k=GV.rm?d:d.slice(0,7);total+=a;cats[c]=cats[c]||{n:0,s:0};cats[c].n++;cats[c].s+=a;per[k]=per[k]||{n:0,s:0};per[k].n++;per[k].s+=a;});
+var title='Giving report: '+(GV.rm?GV_MONTHS[+GV.rm-1]+' ':'')+GV.ry+(GV.live?' (live payments)':' (live and test payments)');
+var catRows=Object.keys(cats).sort(function(a,b){return cats[b].s-cats[a].s;}).map(function(c){return [c,String(cats[c].n),gvMoney(cats[c].s)];});
+var perKeys=Object.keys(per).sort();
+var perRows=perKeys.map(function(k){return [GV.rm?k:GV_MONTHS[+k.slice(5)-1],String(per[k].n),gvMoney(per[k].s)];});
+var expCats=[['Category','Gifts','Total (NGN)']].concat(Object.keys(cats).sort(function(a,b){return cats[b].s-cats[a].s;}).map(function(c){return [c,cats[c].n,cats[c].s/100];})).concat([['Total',sel.length,total/100]]);
+var expPer=[[GV.rm?'Day':'Month','Gifts','Total (NGN)']].concat(perKeys.map(function(k){return [GV.rm?k:GV_MONTHS[+k.slice(5)-1],per[k].n,per[k].s/100];}));
+out.replaceChildren(h('div',{class:'card'},h('h3',{},title),h('p',{style:'font-size:22px;font-weight:700;color:var(--gold)'},gvMoney(total)),h('p',{class:'muted'},sel.length+' verified gifts')),
+h('div',{class:'card'},h('h3',{},'By category'),catRows.length?gvTable(['Category','Gifts','Total'],catRows):h('p',{class:'muted'},'No gifts in this period.')),
+h('div',{class:'card'},h('h3',{},GV.rm?'By day':'By month'),perRows.length?gvTable([GV.rm?'Day':'Month','Gifts','Total'],perRows):h('p',{class:'muted'},'No gifts in this period.')),
+h('div',{style:'display:flex;gap:8px;flex-wrap:wrap'},h('button',{class:'btn alt',type:'button',onclick:function(){gvCsv('tsc-giving-report-'+pre,[[title],[]].concat(expCats).concat([[]]).concat(expPer));}},'Export CSV'),h('button',{class:'btn alt',type:'button',onclick:function(){gvXlsx('tsc-giving-report-'+pre,[{name:'By category',rows:expCats},{name:GV.rm?'By day':'By month',rows:expPer}]);}},'Export Excel'),h('button',{class:'btn alt',type:'button',onclick:function(){window.print();}},'Print or save as PDF')));}
+var out=h('div',{});ysel.addEventListener('change',draw);msel.addEventListener('change',draw);
+box.replaceChildren(h('div',{class:'card'},h('div',{style:'display:flex;gap:8px'},ysel,msel)),out);draw();
+}).catch(function(e){gvErr(box,'Could not build the report',e);});}
+function gvCategories(box){
+box.replaceChildren(h('p',{class:'muted'},'Loading...'));
+gvGetCats(true).then(function(rows){
+function swap(a,b){return Promise.all([rest('giving_categories?id=eq.'+a.id,{method:'PATCH',body:JSON.stringify({sort_order:b.sort_order})}),rest('giving_categories?id=eq.'+b.id,{method:'PATCH',body:JSON.stringify({sort_order:a.sort_order})})]).then(function(){gvCategories(box);});}
+function card(c,i){var nm=h('input',{class:'in',maxlength:'60'}),ds=h('input',{class:'in',maxlength:'200'}),ic=h('select',{class:'in'},GV_ICONS.map(function(k){return h('option',{value:k},k);})),ac=h('input',{type:'checkbox'}),msg=h('p',{class:'muted'});
+nm.value=c.name;ds.value=c.description||'';ic.value=c.icon||'heart';ac.checked=c.is_active;
+var sv=h('button',{class:'btn',type:'button'},'Save');
+sv.addEventListener('click',function(){if(nm.value.trim().length<2){msg.textContent='Enter a name.';return;}msg.textContent='Saving...';
+rest('giving_categories?id=eq.'+c.id,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({name:nm.value.trim(),description:ds.value.trim()||null,icon:ic.value,is_active:ac.checked})}).then(function(r){msg.textContent=(r&&r.length)?'Saved.':'Not saved: no permission.';GV.cats=null;}).catch(function(e){msg.textContent='Could not save: '+e.message;});});
+return h('div',{class:'card'},h('label',{class:'fl'},'Name',nm),h('label',{class:'fl'},'Description',ds),h('label',{class:'fl'},'Icon',ic),h('label',{style:'display:flex;gap:8px;align-items:center;margin:8px 0'},ac,'Active (shown to donors)'),
+h('div',{style:'display:flex;gap:8px;flex-wrap:wrap'},sv,i>0&&h('button',{class:'btn alt',type:'button',onclick:function(){swap(c,rows[i-1]);}},'Move up'),i<rows.length-1&&h('button',{class:'btn alt',type:'button',onclick:function(){swap(c,rows[i+1]);}},'Move down')),msg);}
+var an=h('input',{class:'in',maxlength:'60',placeholder:'New category name'}),ad=h('input',{class:'in',maxlength:'200',placeholder:'Short description'}),ai=h('select',{class:'in'},GV_ICONS.map(function(k){return h('option',{value:k},k);})),am=h('p',{class:'muted'}),ab=h('button',{class:'btn',type:'button'},'Add category');
+ab.addEventListener('click',function(){var n=an.value.trim();if(n.length<2){am.textContent='Enter a name.';return;}var mx=0;rows.forEach(function(c){if(+c.sort_order>mx)mx=+c.sort_order;});am.textContent='Saving...';
+rest('giving_categories',{method:'POST',body:JSON.stringify({name:n,description:ad.value.trim()||null,icon:ai.value,sort_order:mx+1,is_active:true})}).then(function(){gvCategories(box);}).catch(function(e){am.textContent='Could not add: '+e.message;});});
+box.replaceChildren.apply(box,[h('div',{class:'card'},h('h3',{},'Add a category'),an,ad,ai,am,ab),h('p',{class:'muted'},'Categories are never deleted, so old receipts stay accurate. Untick Active to hide one from donors. Changes show in the app straight away.')].concat(rows.map(card)));
+}).catch(function(e){gvErr(box,'Could not load categories',e);});}
+function gvAudit(box){
+box.replaceChildren(h('p',{class:'muted'},'Loading...'));
+rest('giving_audit_log?select=*&order=created_at.desc&limit=100').then(function(rows){rows=rows||[];
+box.replaceChildren.apply(box,rows.length?rows.map(function(a){return h('div',{class:'card'},h('p',{class:'nm'},String(a.action).replace(/_/g,' ')),h('p',{class:'muted'},gvWhen(a.created_at)+' by '+a.actor_name),h('p',{class:'muted'},'Payment '+((a.before_data||{}).reference||'')),h('p',{},'From "'+((a.before_data||{}).value||'')+'" to "'+((a.after_data||{}).value||'')+'"'),h('p',{class:'muted'},'Reason: '+a.reason));}):[h('div',{class:'card'},h('p',{class:'muted'},'No corrections have been made.'))]);
+}).catch(function(e){gvErr(box,'Could not load the audit log',e);});}
 
 boot();
 </script></body></html>
