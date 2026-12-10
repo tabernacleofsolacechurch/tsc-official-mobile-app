@@ -80,6 +80,7 @@ select.in{appearance:auto}
 var SB_URL='https://kniksxocjsuqghydipmg.supabase.co';
 var SB_KEY='sb_publishable_d_CZpD5xT8TPeg10c07Jog_QoqJ_qan';
 var app=document.getElementById('app'),nav=document.getElementById('nav');
+(function(){var raw=app.replaceChildren.bind(app);app.replaceChildren=function(){var out=[];(function walk(list){for(var i=0;i<list.length;i++){var x=list[i];if(Array.isArray(x))walk(x);else if(x!=null&&x!==false&&x!==''){out.push(x);}}})(arguments);raw.apply(null,out);};})();
 var INVITE=(new URLSearchParams(location.search).get('invite')||'').toLowerCase().replace(/[^a-z0-9_]/g,'').slice(0,20);
 var ST={user:null,profile:null,rule:null,cats:[],staff:false,unread:0},MODE=INVITE?'signup':'signin',TAB='home',RECOVERY=false,sb=null,FILTER={cat:null,q:'',mode:'latest'},LIKES={},INAPP=false;
 function h(t,a){var e=document.createElement(t);a=a||{};for(var k in a){if(k==='class')e.className=a[k];else if(k.indexOf('on')===0)e.addEventListener(k.slice(2),a[k]);else e.setAttribute(k,a[k]);}
@@ -183,9 +184,10 @@ app.replaceChildren(h('div',{class:'card'},h('h2',{},ST.profile.guidelines_versi
 function blocked(){app.replaceChildren(h('div',{class:'card'},h('h2',{},'Account unavailable'),h('p',{},'This community account has been removed by the moderators. If you believe this is a mistake, please contact TSC headquarters.'),h('button',{class:'btn alt',type:'button',onclick:out},'Sign out')));}
 function out(){sb.auth.signOut().then(function(){ST.user=null;ST.profile=null;TAB='home';route();});}
 
+function fullWhen(d){return new Date(d).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'});}
 function ago(d){var x=Math.max(1,Math.floor((Date.now()-new Date(d).getTime())/1000));if(x<60)return 'just now';var m=Math.floor(x/60);if(m<60)return m+' min ago';var hh=Math.floor(m/60);if(hh<24)return hh+' h ago';var dd=Math.floor(hh/24);if(dd<7)return dd+' d ago';return new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});}
 function toast(t){var e=h('div',{class:'toast',role:'status'},t);document.body.append(e);setTimeout(function(){e.remove();},3400);}
-function friendly(e){var m=(e&&e.message)||String(e);if(/row-level security|permission denied|not permitted/i.test(m))return 'You do not have permission to do that right now. Your posting may be paused or restricted.';return m;}
+function friendly(e){var m=(e&&(e.message||e.error_description||e.details||e.hint))||(typeof e==='string'?e:'Something went wrong. Please try again.');if(/row-level security|permission denied|not permitted/i.test(m))return 'You do not have permission to do that right now. Your posting may be paused or restricted.';return m;}
 function canPostNow(p){if(!p||p.status==='banned'||p.can_post===false)return false;if(p.suspended_until&&new Date(p.suspended_until)>new Date())return false;return true;}
 function catName(id){for(var i=0;i<ST.cats.length;i++)if(ST.cats[i].id===id)return ST.cats[i].name;return 'Discussion';}
 function loadProfiles(ids){ids=ids.filter(function(x,i,a){return x&&a.indexOf(x)===i;});if(!ids.length)return Promise.resolve({});return sb.from('community_profiles').select('user_id,username,display_name').in('user_id',ids).then(function(r){var m={};(r.data||[]).forEach(function(p){m[p.user_id]=p;});return m;});}
@@ -310,7 +312,7 @@ act(po.status==='removed'?'Restore':'Remove',function(){if(po.status!=='removed'
 var form=canC?h('div',{style:'margin-top:12px'},note,ta,mentionBox(ta),cmsg,send):h('p',{class:'muted',style:'margin-top:10px'},po.is_locked?'This discussion is locked. New comments are turned off.':'Commenting is not available for your account right now.');
 app.replaceChildren(bannerFor(ST.profile),h('button',{class:'btn alt',type:'button',style:'margin:0 0 12px',onclick:closePost},'Back'),
 h('article',{class:'card'},h('div',{class:'cat'},po.is_pinned&&h('span',{class:'tag'},'Pinned'),po.is_locked&&h('span',{class:'tag'},'Locked'),po.status==='removed'&&h('span',{class:'tag'},'Removed'),catName(po.category_id)),
-h('h2',{class:'big'},po.title),h('div',{class:'meta'},h('b',{},who(pm,po.author_id)),pm[po.author_id]?'  @'+pm[po.author_id].username:'',' - '+ago(po.created_at)),
+h('h2',{class:'big'},po.title),h('div',{class:'meta'},h('b',{},who(pm,po.author_id)),pm[po.author_id]?'  @'+pm[po.author_id].username:'',' - '+fullWhen(po.created_at)),
 h('div',{class:'body'},rich(po.body)),po.image_url&&h('img',{class:'img',src:po.image_url,alt:'Image shared with this discussion'}),
 h('div',{style:'margin-top:6px'},tools),staffRow),
 h('div',{class:'card'},h('h3',{},cms.length+(cms.length===1?' comment':' comments')),form,(kids.root||[]).length?(kids.root||[]).map(function(c){return node(c,0);}):h('p',{class:'muted',style:'margin-top:12px'},'No comments yet. Share a thought to start the conversation.')));}
@@ -325,10 +327,11 @@ if(po){ti.value=po.title;bo.value=po.body;}
 var fi=h('input',{type:'file',accept:'image/*',class:'in'}),rm=null;
 if(po&&po.image_url){var c0=h('input',{type:'checkbox'});rm={c:c0};}
 var msg=h('p',{class:'err'}),b=h('button',{class:'btn',type:'button'},po?'Save changes':'Post discussion');
-b.addEventListener('click',function(){msg.textContent='';var t=ti.value.trim(),bd=bo.value.trim();
+var sending=false;
+b.addEventListener('click',function(){if(sending)return;msg.textContent='';var t=ti.value.trim(),bd=bo.value.trim();
 if(t.length<3){msg.textContent='Please give your discussion a title (at least 3 characters).';return;}
 if(!bd){msg.textContent='Please write something in the discussion.';return;}
-b.disabled=true;b.textContent=po?'Saving...':'Posting...';
+sending=true;b.disabled=true;b.textContent=po?'Saving...':'Posting...';
 var up;
 if(!po&&fi.files[0]){up=shrink(fi.files[0]).then(function(bl){var path=ST.user.id+'/'+Date.now()+'.jpg';return sb.storage.from('community-images').upload(path,bl,{contentType:'image/jpeg'}).then(function(r){if(r.error)throw r.error;return sb.storage.from('community-images').getPublicUrl(path).data.publicUrl;});});}
 else up=Promise.resolve(po?((rm&&rm.c.checked)?null:po.image_url):null);
@@ -336,9 +339,9 @@ up.then(function(url){
 var rq=po?sb.from('community_posts').update({category_id:cat.value,title:t,body:bd,image_url:url}).eq('id',po.id).select('id'):sb.from('community_posts').insert({category_id:cat.value,title:t,body:bd,image_url:url}).select('id');
 return rq;}).then(function(r){
 if(r.error)throw r.error;if(!r.data||!r.data.length)throw new Error('not permitted');
-b.disabled=false;
-if(po){postPage(po.id);}else{TAB='home';navShow(true);openPost(r.data[0].id);}
-}).catch(function(e){b.disabled=false;b.textContent=po?'Save changes':'Post discussion';msg.textContent=friendly(e);});});
+sending=false;b.disabled=false;
+if(po){toast('Your changes were saved.');postPage(po.id);}else{TAB='home';FILTER.cat=null;FILTER.q='';FILTER.mode='latest';if(location.hash)history.replaceState(null,'',location.pathname+location.search);navShow(true);toast('Your discussion has been posted.');homePage();}
+}).catch(function(e){sending=false;b.disabled=false;b.textContent=po?'Save changes':'Post discussion';msg.textContent=friendly(e);});});
 app.replaceChildren(h('div',{class:'card'},h('h2',{},po?'Edit your discussion':'Start a discussion'),h('p',{class:'muted'},'Ask a biblical question, share an insight or open a conversation on Christian living. Keep it respectful and rooted in the Word.'),
 h('label',{class:'fl'},'Topic',cat),h('label',{class:'fl'},'Title',ti),h('label',{class:'fl'},'Your message',bo),mentionBox(bo),
 (!po)&&h('label',{class:'fl'},'Add an image (optional)',fi),rm&&h('label',{class:'ck'},rm.c,'Remove the current image'),msg,b,
