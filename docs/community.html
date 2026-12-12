@@ -34,6 +34,7 @@ nav button{flex:1;background:none;border:0;color:var(--ala);opacity:.65;padding:
 nav button.on{color:var(--gold);opacity:1;font-weight:700}
 .serif,header h1,.card h2{font-family:Georgia,"Iowan Old Style","Times New Roman",serif}
 header{position:relative}
+.langbtn{position:absolute;right:14px;top:16px;background:rgba(27,42,74,.85);border:1px solid var(--gold);color:var(--gold);border-radius:999px;padding:7px 13px;font-size:13px;font-family:inherit;cursor:pointer}
 .back{position:absolute;left:14px;top:18px;color:var(--gold);font-size:14px;text-decoration:none}
 .hero{border-top:3px solid var(--gold)}
 .hero h2{font-size:24px;line-height:1.25}
@@ -72,9 +73,10 @@ select.in{appearance:auto}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 </style></head>
 <body>
-<header><a class="back" href="index.html">&lsaquo; TSC app</a><img src="tsc-logo.png" alt="TSC"><h1>TSC COMMUNITY</h1><p>ONE FAITH. DIFFERENT VOICES. GROWING TOGETHER IN THE WORD.</p></header>
+<header><button id="langbtn" class="langbtn" type="button"></button><a class="back" href="index.html">&lsaquo; TSC app</a><img src="tsc-logo.png" alt="TSC"><h1>TSC COMMUNITY</h1><p>ONE FAITH. DIFFERENT VOICES. GROWING TOGETHER IN THE WORD.</p></header>
 <main id="app"></main>
 <nav id="nav" style="display:none"></nav>
+<script src="i18n.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 var SB_URL='https://kniksxocjsuqghydipmg.supabase.co';
@@ -82,7 +84,7 @@ var SB_KEY='sb_publishable_d_CZpD5xT8TPeg10c07Jog_QoqJ_qan';
 var app=document.getElementById('app'),nav=document.getElementById('nav');
 (function(){var raw=app.replaceChildren.bind(app);app.replaceChildren=function(){var out=[];(function walk(list){for(var i=0;i<list.length;i++){var x=list[i];if(Array.isArray(x))walk(x);else if(x!=null&&x!==false&&x!==''){out.push(x);}}})(arguments);raw.apply(null,out);};})();
 var INVITE=(new URLSearchParams(location.search).get('invite')||'').toLowerCase().replace(/[^a-z0-9_]/g,'').slice(0,20);
-var ST={user:null,profile:null,rule:null,cats:[],staff:false,unread:0},MODE=INVITE?'signup':'signin',TAB='home',RECOVERY=false,sb=null,FILTER={cat:null,q:'',mode:'latest'},LIKES={},INAPP=false;
+var ST={user:null,profile:null,rule:null,cats:[],catTr:{},staff:false,unread:0},MODE=INVITE?'signup':'signin',TAB='home',RECOVERY=false,sb=null,FILTER={cat:null,q:'',mode:'latest'},LIKES={},INAPP=false;
 function h(t,a){var e=document.createElement(t);a=a||{};for(var k in a){if(k==='class')e.className=a[k];else if(k.indexOf('on')===0)e.addEventListener(k.slice(2),a[k]);else e.setAttribute(k,a[k]);}
 for(var i=2;i<arguments.length;i++){[].concat(arguments[i]).forEach(function(c){if(c==null||c===false||c==='')return;e.append(c.nodeType?c:document.createTextNode(String(c)));});}return e;}
 function say(t){app.replaceChildren(h('p',{class:'muted'},t));}
@@ -109,12 +111,14 @@ if(!ST.user){navShow(false);welcome();return;}
 say('Loading...');
 Promise.all([sb.from('community_profiles').select('*').eq('user_id',ST.user.id).maybeSingle(),sb.from('community_guidelines').select('*').order('version',{ascending:false}).limit(1).maybeSingle()]).then(function(r){
 if(r[0].error)throw r[0].error;if(r[1].error)throw r[1].error;
-ST.profile=r[0].data;ST.rule=r[1].data;
+ST.profile=r[0].data;ST.rule=r[1].data;if(ST.profile){var uid0=ST.user.id;TSC_I18N.bindProfile(function(l){return sb.from('community_profiles').update({language:l}).eq('user_id',uid0).then(function(){});},ST.profile.language);}
 if(!ST.profile){navShow(false);setup();return;}
 if(ST.profile.status==='banned'){navShow(false);blocked();return;}
 if(ST.rule&&ST.profile.guidelines_version!==ST.rule.version){navShow(false);gate();return;}
 return loadMeta().then(function(){navShow(true);go();refreshUnread();});}).catch(fatal);}
-function loadMeta(){return Promise.all([sb.rpc('community_is_mod'),sb.rpc('community_is_admin'),sb.from('community_categories').select('id,name,description,sort_order').eq('active',true).order('sort_order')]).then(function(r){ST.staff=(r[0].data===true)||(r[1].data===true);ST.cats=r[2].data||[];});}
+function loadMeta(){return Promise.all([sb.rpc('community_is_mod'),sb.rpc('community_is_admin'),sb.from('community_categories').select('id,name,description,sort_order').eq('active',true).order('sort_order')]).then(function(r){ST.staff=(r[0].data===true)||(r[1].data===true);ST.cats=r[2].data||[];return loadCatTr();});}
+function loadCatTr(){ST.catTr={};var L=TSC_I18N.lang;if(L==='en'||!sb)return Promise.resolve();return sb.from('content_translations').select('entity_id,field,value').eq('entity','community_category').eq('lang',L).eq('status','published').then(function(r){(r.data||[]).forEach(function(x){ST.catTr[x.entity_id]=ST.catTr[x.entity_id]||{};ST.catTr[x.entity_id][x.field]=x.value;});}).catch(function(){});}
+function cn(c){return (ST.catTr&&ST.catTr[c.id]&&ST.catTr[c.id].name)||c.name;}
 function refreshUnread(){sb.from('community_notifications').select('id',{count:'exact',head:true}).eq('user_id',ST.user.id).eq('is_read',false).then(function(r){ST.unread=r.count||0;if(nav.style.display==='flex')navShow(true);});}
 function go(){window.scrollTo(0,0);var m=/^#post=([0-9a-f-]{36})$/i.exec(location.hash);
 if(m){postPage(m[1]);return;}
@@ -189,7 +193,7 @@ function ago(d){var x=Math.max(1,Math.floor((Date.now()-new Date(d).getTime())/1
 function toast(t){var e=h('div',{class:'toast',role:'status'},t);document.body.append(e);setTimeout(function(){e.remove();},3400);}
 function friendly(e){var m=(e&&(e.message||e.error_description||e.details||e.hint))||(typeof e==='string'?e:'Something went wrong. Please try again.');if(/row-level security|permission denied|not permitted/i.test(m))return 'You do not have permission to do that right now. Your posting may be paused or restricted.';return m;}
 function canPostNow(p){if(!p||p.status==='banned'||p.can_post===false)return false;if(p.suspended_until&&new Date(p.suspended_until)>new Date())return false;return true;}
-function catName(id){for(var i=0;i<ST.cats.length;i++)if(ST.cats[i].id===id)return ST.cats[i].name;return 'Discussion';}
+function catName(id){for(var i=0;i<ST.cats.length;i++)if(ST.cats[i].id===id)return cn(ST.cats[i]);return 'Discussion';}
 function loadProfiles(ids){ids=ids.filter(function(x,i,a){return x&&a.indexOf(x)===i;});if(!ids.length)return Promise.resolve({});return sb.from('community_profiles').select('user_id,username,display_name').in('user_id',ids).then(function(r){var m={};(r.data||[]).forEach(function(p){m[p.user_id]=p;});return m;});}
 function who(m,id){return m[id]?m[id].display_name:'Member';}
 function rich(t){return String(t||'').split(/\n+/).map(function(par){if(!par.trim())return null;return h('p',{style:'margin-bottom:8px;overflow-wrap:anywhere'},par.split(/(@[A-Za-z0-9_]{2,30})/).map(function(x){return /^@[A-Za-z0-9_]{2,30}$/.test(x)?h('span',{class:'mention'},x):x;}));});}
@@ -239,8 +243,8 @@ si.addEventListener('keydown',function(e){if(e.key==='Enter')doSearch();});
 function chip(label,on,fn){return h('button',{type:'button',class:'chip'+(on?' on':''),onclick:fn},label);}
 var hero=h('div',{class:'card hero'},h('h2',{},'Welcome, '+p.display_name),h('p',{class:'lead'},'Ask your questions, share what the Word is teaching you and grow with other believers.'),h('div',{class:'row'},h('button',{class:'btn',type:'button',onclick:function(){setTab('new');}},'Start a discussion'),h('button',{class:'btn alt',type:'button',onclick:shareInvite},'Invite a friend')));
 var modes=h('div',{class:'chips'},[['latest','Latest'],['trending','Trending'],['following','Following']].map(function(m){return chip(m[1],mode===m[0],function(){FILTER.mode=m[0];homePage();});}));
-var cats=h('div',{class:'chips'},chip('All topics',!FILTER.cat,function(){FILTER.cat=null;homePage();}),ST.cats.map(function(c){return chip(c.name,FILTER.cat===c.id,function(){FILTER.cat=c.id;homePage();});}));
-var pop=(top.length&&!FILTER.cat&&!q&&mode==='latest')?h('div',{class:'card'},h('h3',{},'Popular topics'),h('div',{class:'chips',style:'margin:6px 0 0'},top.map(function(c){return chip(c.name+' ('+cnt[c.id]+')',false,function(){FILTER.cat=c.id;homePage();});}))):null;
+var cats=h('div',{class:'chips'},chip('All topics',!FILTER.cat,function(){FILTER.cat=null;homePage();}),ST.cats.map(function(c){return chip(cn(c),FILTER.cat===c.id,function(){FILTER.cat=c.id;homePage();});}));
+var pop=(top.length&&!FILTER.cat&&!q&&mode==='latest')?h('div',{class:'card'},h('h3',{},'Popular topics'),h('div',{class:'chips',style:'margin:6px 0 0'},top.map(function(c){return chip(cn(c)+' ('+cnt[c.id]+')',false,function(){FILTER.cat=c.id;homePage();});}))):null;
 var empty=h('div',{class:'card'},h('h3',{},mode==='following'?'You are not following any discussions yet':(q||FILTER.cat)?'No discussions match':'No discussions yet'),h('p',{class:'muted'},mode==='following'?'Open a discussion and tap Follow to keep up with it here.':(q||FILTER.cat)?'Try another word or choose a different topic.':'Be the first to ask a question or share what you are learning.'),h('button',{class:'btn',type:'button',onclick:function(){setTab('new');}},'Start a discussion'));
 app.replaceChildren(bannerFor(p),hero,h('div',{class:'row',style:'margin-bottom:10px'},si,h('button',{class:'btn',type:'button',style:'margin:0',onclick:doSearch},'Search')),modes,cats,pop,posts.length?posts.map(function(po){return postCard(po,pm);}):empty,
 h('p',{class:'muted',style:'text-align:center;margin:6px 0'},'Please keep every conversation respectful and rooted in the Word. See the Guidelines tab.'));
@@ -321,7 +325,7 @@ function composePage(po){
 var p=ST.profile;
 if(!canPostNow(p)){app.replaceChildren(bannerFor(p)||h('div',{class:'banner'},'Posting is not available for your account right now.'));return;}
 if(!ST.cats.length){app.replaceChildren(h('div',{class:'card'},h('p',{class:'muted'},'Discussion topics are not set up yet. Please check back soon.')));return;}
-var cat=h('select',{class:'in'},ST.cats.map(function(c){return h('option',{value:c.id},c.name);}));if(po)cat.value=po.category_id;
+var cat=h('select',{class:'in'},ST.cats.map(function(c){return h('option',{value:c.id},cn(c));}));if(po)cat.value=po.category_id;
 var ti=h('input',{type:'text',class:'in',maxlength:'200',placeholder:'A clear title or question'}),bo=h('textarea',{class:'in',rows:'9',maxlength:'10000',placeholder:'Share your question, insight or reflection. Type @ to mention a member.'});
 if(po){ti.value=po.title;bo.value=po.body;}
 var fi=h('input',{type:'file',accept:'image/*',class:'in'}),rm=null;
@@ -385,6 +389,8 @@ app.replaceChildren(bannerFor(p),h('div',{class:'card'},h('h2',{},'My profile'),
 h('label',{class:'fl'},'Display name',dn),h('label',{class:'fl'},'About you',bio),h('label',{class:'fl'},'Location',loc),sl.l,sd.l,am.l,msg,good,b),
 h('div',{class:'card'},h('h3',{},'Invite a friend'),h('p',{class:'muted'},'Share your personal link so others can join TSC Community.'),h('p',{style:'overflow-wrap:anywhere;font-size:14px'},inviteUrl()),h('button',{class:'btn',type:'button',onclick:shareInvite},'Share invitation'),h('button',{class:'btn alt',type:'button',onclick:function(){copyText(inviteUrl());}},'Copy link')),
 h('div',{class:'card'},h('p',{class:'muted'},'Signed in as '+ST.user.email+'. Your email, phone number and private details are never shown to other members.'),h('button',{class:'btn alt',type:'button',onclick:out},'Sign out')));}
+TSC_I18N.mountButton(document.getElementById('langbtn'));
+TSC_I18N.onChange(function(){if(nav.style.display!=='flex')return;if(TAB==='new'||TAB==='me')return;loadCatTr().then(function(){go();});});
 window.addEventListener('hashchange',function(){if(nav.style.display==='flex')go();});
 init();
 </script></body></html>
