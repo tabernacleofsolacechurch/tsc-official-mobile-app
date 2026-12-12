@@ -351,7 +351,7 @@ h('button',{class:'btn'+(done?' alt':''),onclick:function(){if(done)delete st.do
 h('div',{},h('button',{class:'btn alt',onclick:function(){if(n>1){pview=n-1;plan();}}},'Previous day'),h('button',{class:'btn alt',onclick:function(){if(n<365){pview=n+1;plan();}}},'Next day'),n!==today&&h('button',{class:'btn alt',onclick:function(){pview=0;plan();}},'Today')),
 h('div',{class:'card',style:'margin-top:14px'},h('h3',{},'Your progress'),h('p',{},cnt+' of 365 days read'),h('p',{},'Current streak: '+s+(s===1?' day':' days')),h('p',{class:'muted'},'Your progress is saved on this phone.')),
 up.length>0&&h('div',{class:'card'},h('h3',{},'Coming up'),up),
-h('button',{class:'btn alt',onclick:function(){if(confirm('Start the plan again from Day 1? Your progress will be cleared.')){try{localStorage.removeItem('tscplan');}catch(e){}plan();}}},'Restart plan'));}
+h('button',{class:'btn alt',onclick:function(){if(confirm(T('Start the plan again from Day 1? Your progress will be cleared.'))){try{localStorage.removeItem('tscplan');}catch(e){}plan();}}},'Restart plan'));}
 function fCoun(){
 formPage('Pastoral counselling','Speak with a pastor in confidence. Only our pastoral team can see your request.',
 [h('p',{class:'err'},'If you or someone else is in immediate danger, or you are thinking of harming yourself, please call your local emergency number now (112 in Nigeria) or go to the nearest hospital. Do not wait for a reply from us.'),

@@ -10,6 +10,7 @@
 *{box-sizing:border-box;margin:0}
 body{background:var(--navy);color:var(--ala);font:16px/1.6 system-ui,sans-serif;padding-bottom:84px}
 header{position:relative;padding:18px 16px 6px;text-align:center}
+.langbtn{position:absolute;right:14px;top:16px;background:rgba(27,42,74,.85);border:1px solid var(--gold);color:var(--gold);border-radius:999px;padding:7px 13px;font-size:13px;font-family:inherit;cursor:pointer}
 header img{height:70px;background:#fff;padding:5px;border-radius:12px}
 .back{position:absolute;left:14px;top:20px;color:var(--gold);font-size:14px;text-decoration:none}
 main{padding:10px 16px;max-width:640px;margin:auto}
@@ -68,9 +69,10 @@ nav .on{color:var(--gold);opacity:1;font-weight:700}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
 </style></head>
 <body>
-<header><a class="back" href="index.html">&lsaquo; TSC app</a><img src="tsc-logo.png" alt="Tabernacle of Solace Church"></header>
+<header><button id="langbtn" class="langbtn" type="button"></button><a class="back" href="index.html">&lsaquo; TSC app</a><img src="tsc-logo.png" alt="Tabernacle of Solace Church"></header>
 <main id="app"></main>
 <nav id="nav"></nav>
+<script src="i18n.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
@@ -87,14 +89,15 @@ var ICONS={coins:'<circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10c0-1 1-1
 function icon(k,size){var s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('width',size||22);s.setAttribute('height',size||22);s.setAttribute('fill','none');s.setAttribute('stroke','currentColor');s.setAttribute('stroke-width','1.8');s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round');s.setAttribute('aria-hidden','true');s.innerHTML=ICONS[k]||ICONS.heart;return s;}
 function money(n){n=Number(n)||0;return '\u20A6'+n.toLocaleString('en-NG',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2});}
 function plain(n){n=Number(n)||0;return 'NGN '+n.toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});}
-function when(d){return d?new Date(d).toLocaleString('en-GB',{timeZone:'Africa/Lagos',day:'numeric',month:'long',year:'numeric',hour:'numeric',minute:'2-digit'}):'';}
+var LOC={en:'en-GB',yo:'yo-NG',ig:'ig-NG',ha:'ha-NG',fr:'fr-FR'};
+function when(d){return d?new Date(d).toLocaleString(LOC[TSC_I18N.lang]||'en-GB',{timeZone:'Africa/Lagos',day:'numeric',month:'long',year:'numeric',hour:'numeric',minute:'2-digit'}):'';}
 function lagosDay(d){return new Date(d).toLocaleDateString('en-CA',{timeZone:'Africa/Lagos'});}
 function say(t){app.replaceChildren(h('div',{class:'spin',role:'status','aria-label':t}),h('p',{class:'muted',style:'text-align:center'},t));}
 function msgErr(e){return (e&&e.message)?e.message:'Something went wrong. Please try again.';}
 
 var sb=null;
 if(window.supabase&&window.supabase.createClient)sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{storageKey:'tsc-community-auth',persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
-var ST={user:null,token:null,profile:null,cats:[],pick:null,receipt:null,backTo:null};
+var ST={user:null,token:null,profile:null,cats:[],catTr:{},pick:null,receipt:null,backTo:null,redraw:null},VIEW='';
 
 function navShow(active){nav.replaceChildren(
 h('button',{type:'button',class:active==='give'?'on':'',onclick:function(){location.href=location.pathname;}},'Give'),
@@ -102,11 +105,15 @@ h('button',{type:'button',class:active==='hist'?'on':'',onclick:function(){if(lo
 h('a',{href:'index.html'},'TSC app'));}
 
 function loadUser(){if(!sb)return Promise.resolve();return sb.auth.getSession().then(function(r){var s=r&&r.data&&r.data.session;ST.user=s?s.user:null;ST.token=s?s.access_token:null;if(!ST.user)return;
-return sb.from('community_profiles').select('display_name').eq('user_id',ST.user.id).maybeSingle().then(function(p){ST.profile=p&&p.data;});}).catch(function(){});}
-function loadCats(){return sb.from('giving_categories').select('id,name,description,icon,sort_order').eq('is_active',true).order('sort_order',{ascending:true}).then(function(r){if(r.error)throw r.error;ST.cats=r.data||[];});}
+return sb.from('community_profiles').select('display_name,language').eq('user_id',ST.user.id).maybeSingle().then(function(p){ST.profile=p&&p.data;var uid=ST.user.id;TSC_I18N.bindProfile(function(l){return sb.from('community_profiles').update({language:l}).eq('user_id',uid).then(function(){});},ST.profile&&ST.profile.language);});}).catch(function(){});}
+function loadCats(){return sb.from('giving_categories').select('id,name,description,icon,sort_order').eq('is_active',true).order('sort_order',{ascending:true}).then(function(r){if(r.error)throw r.error;ST.cats=r.data||[];return loadCatTr();});}
+function loadCatTr(){ST.catTr={};var L=TSC_I18N.lang;if(L==='en'||!sb)return Promise.resolve();return sb.from('content_translations').select('entity_id,field,value').eq('entity','giving_category').eq('lang',L).eq('status','published').then(function(r){(r.data||[]).forEach(function(x){ST.catTr[x.entity_id]=ST.catTr[x.entity_id]||{};ST.catTr[x.entity_id][x.field]=x.value;});}).catch(function(){});}
+function cName(c){return (ST.catTr&&ST.catTr[c.id]&&ST.catTr[c.id].name)||c.name;}
+function cDesc(c){return (ST.catTr&&ST.catTr[c.id]&&ST.catTr[c.id].description)||c.description||'';}
+function catLabel(n){for(var i=0;i<ST.cats.length;i++)if(ST.cats[i].name===n)return cName(ST.cats[i]);return n;}
 
 /* ---------- Home ---------- */
-function homeView(){navShow('give');say('Loading...');
+function homeView(){VIEW='home';ST.redraw=null;navShow('give');say('Loading...');
 loadCats().then(function(){
 app.replaceChildren(
 h('div',{class:'card hero'},h('p',{class:'org'},'TABERNACLE OF SOLACE CHURCH'),h('h1',{},'GIVE WITH PURPOSE'),
@@ -115,15 +122,15 @@ h('p',{class:'muted'},'Generosity is an act of worship and stewardship. Your giv
 h('button',{class:'btn',type:'button',onclick:function(){ST.pick=null;formView();}},'Give Now'),
 h('p',{class:'secure'},icon('lock',16),'Secure payment by Paystack. Your card details never pass through this app.')),
 h('h2',{class:'serif',style:'color:var(--gold);margin:6px 2px 10px'},'Choose how you want to give'),
-ST.cats.length?h('div',{class:'grid'},ST.cats.map(function(c){return h('button',{type:'button',class:'cat',onclick:function(){ST.pick=c.id;formView();}},h('div',{class:'ic'},icon(c.icon,22)),h('h3',{},c.name),h('p',{},c.description||''));})):h('div',{class:'card'},h('p',{class:'muted'},'Giving options will appear here soon.')),
+ST.cats.length?h('div',{class:'grid'},ST.cats.map(function(c){return h('button',{type:'button',class:'cat',onclick:function(){ST.pick=c.id;formView();}},h('div',{class:'ic'},icon(c.icon,22)),h('h3',{},cName(c)),h('p',{},cDesc(c)));})):h('div',{class:'card'},h('p',{class:'muted'},'Giving options will appear here soon.')),
 h('p',{class:'muted',style:'text-align:center'},'Contributions are received by Tabernacle of Solace Church, Ibadan.'));
 }).catch(function(e){app.replaceChildren(h('div',{class:'card'},h('p',{class:'err'},'We could not load the giving options. '+msgErr(e)),h('button',{class:'btn',type:'button',onclick:homeView},'Try again')));});}
 
 /* ---------- Form ---------- */
-function formView(retry){navShow('give');
+function formView(retry){VIEW='form';navShow('give');
 var saved=retry||null;
 var amount=saved?saved.amount:null,busy=false;
-var cat=h('select',{class:'in','aria-label':'Giving category'},ST.cats.map(function(c){return h('option',{value:c.id},c.name);}));
+var cat=h('select',{class:'in','aria-label':'Giving category'},ST.cats.map(function(c){return h('option',{value:c.id},cName(c));}));
 if(saved&&saved.category_id)cat.value=saved.category_id;else if(ST.pick)cat.value=ST.pick;
 var amt=h('input',{class:'in',type:'number',inputmode:'decimal',min:'100',step:'0.01',placeholder:'Enter another amount','aria-label':'Amount in naira'});
 var chipBox=h('div',{class:'chips'});
@@ -139,7 +146,7 @@ var an=h('input',{type:'checkbox',id:'anon'});
 if(ST.user){em.value=ST.user.email||'';nm.value=(ST.profile&&ST.profile.display_name)||'';}
 if(saved){nm.value=saved.name||nm.value;em.value=saved.email||em.value;ph.value=saved.phone||'';ms.value=saved.message||'';an.checked=!!saved.anonymous;if(saved.amount&&QUICK.indexOf(saved.amount)<0)amt.value=saved.amount;}
 var sum=h('div',{class:'sum'}),err=h('p',{class:'err',role:'alert'}),go=h('button',{class:'btn big',type:'button'},'Continue to secure payment');
-function paintSum(){var c=ST.cats.filter(function(x){return x.id===cat.value;})[0];sum.replaceChildren(amount&&amount>=100?['You are giving ',h('b',{},money(amount)),' to ',h('b',{},c?c.name:'')]:h('span',{class:'muted'},'Choose or enter an amount of \u20A6100 or more'));}
+function paintSum(){var c=ST.cats.filter(function(x){return x.id===cat.value;})[0];sum.replaceChildren(amount&&amount>=100?h('b',{},'You are giving '+money(amount)+' to '+(c?cName(c):'')):h('span',{class:'muted'},'Choose or enter an amount of \u20A6100 or more'));}
 cat.addEventListener('change',paintSum);
 go.addEventListener('click',function(){
 if(busy)return;err.textContent='';
@@ -171,21 +178,22 @@ h('label',{class:'ck'},an,h('span',{},'Give anonymously. Your name will not appe
 sum,err,go,
 h('p',{class:'secure'},icon('lock',16),'Payments are processed securely by Paystack.'),
 h('p',{class:'muted',style:'text-align:center;margin-top:8px'},'Your gift is received by '+ORG+'. On the Paystack page the approved payment name may appear as TSC/VOTESPEAKS.')));
-paintChips();paintSum();}
+paintChips();paintSum();
+ST.redraw=function(){Array.prototype.forEach.call(cat.options,function(o){var c=ST.cats.filter(function(x){return x.id===o.value;})[0];if(c)o.textContent=cName(c);});paintSum();};}
 
 /* ---------- Result after Paystack ---------- */
-function resultView(ref,cancelled){navShow('give');say('Confirming your payment securely...');
+function resultView(ref,cancelled){VIEW='result';navShow('give');say('Confirming your payment securely...');
 function check(n){
 fetch(FN+'/verify?reference='+encodeURIComponent(ref)+((cancelled&&n===0)?'&cancelled=1':''),{headers:{apikey:SB_KEY}})
 .then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j,code:r.status};});})
 .then(function(r){
 if(!r.ok){showResult({status:'error',message:(r.j&&r.j.error)||'We could not confirm this payment.'},ref);return;}
 if(r.j.status==='pending'&&!cancelled&&n<5){setTimeout(function(){check(n+1);},3000);return;}
-showResult(r.j,ref);})
+(r.j.status==='success'?loadCats().catch(function(){}):Promise.resolve()).then(function(){showResult(r.j,ref);});})
 .catch(function(){showResult({status:'error',message:'We could not reach the payment service. Check your internet connection. If you were charged, your payment is safe and will be confirmed.'},ref);});}
 check(0);}
 function savedForm(){try{return JSON.parse(sessionStorage.getItem('tsc_give_form')||'null');}catch(e){return null;}}
-function showResult(j,ref){
+function showResult(j,ref){ST.redraw=function(){showResult(j,ref);};
 var again=h('button',{class:'btn alt',type:'button',onclick:function(){location.href=location.pathname;}},'Give again');
 if(j.status==='success'&&j.receipt){
 try{sessionStorage.removeItem('tsc_give_form');}catch(e){}
@@ -194,7 +202,7 @@ app.replaceChildren(
 j.receipt.test_mode&&h('div',{class:'banner'},'TEST PAYMENT. No real money was taken. This is only a system check.'),
 h('div',{class:'card',style:'text-align:center'},h('div',{class:'ic',style:'width:56px;height:56px;margin:0 auto 8px;border-radius:50%;background:rgba(212,175,55,.16);color:var(--gold);display:flex;align-items:center;justify-content:center'},icon('heart',28)),
 h('h2',{class:'serif'},'Payment successful'),h('p',{},'Thank you for giving to Tabernacle of Solace Church. Your generosity supports the work of God\'s Kingdom.')),
-h('div',{class:'card'},table([['Giving category',j.receipt.category],['Amount',money(j.receipt.amount)],['Reference',j.receipt.reference],['Date and time',when(j.receipt.paid_at)],['Status','Successful']]),
+h('div',{class:'card'},table([['Giving category',catLabel(j.receipt.category)],['Amount',money(j.receipt.amount)],['Reference',j.receipt.reference],['Date and time',when(j.receipt.paid_at)],['Status','Successful']]),
 h('button',{class:'btn',type:'button',onclick:function(){receiptView(j.receipt,function(){showResult(j,ref);});}},'View receipt'),
 h('button',{class:'btn alt',type:'button',onclick:function(){pdfDownload(j.receipt);}},'Download PDF'),
 h('button',{class:'btn alt',type:'button',onclick:function(){pdfShare(j.receipt);}},'Share'),again));
@@ -213,53 +221,57 @@ j.status==='pending'||j.status==='error'?h('button',{class:'btn',type:'button',o
 function table(rows){return h('table',{class:'k'},rows.map(function(r){return h('tr',{},h('td',{},r[0]),h('td',{},r[1]));}));}
 
 /* ---------- Receipt ---------- */
-function receiptView(r,back){navShow(back&&ST.backTo==='hist'?'hist':'give');
+function receiptView(r,back){ST.redraw=function(){receiptView(r,back);};navShow(back&&ST.backTo==='hist'?'hist':'give');
 app.replaceChildren(
 h('button',{class:'btn alt',type:'button',style:'margin:0 0 12px',onclick:function(){back();}},'Back'),
 h('div',{class:'receipt'},h('img',{src:'tsc-logo.png',alt:''}),h('h2',{},ORG),h('p',{class:'rno'},'Giving receipt '+(r.receipt_no||'')),
 r.test_mode&&h('div',{class:'tx'},'TEST PAYMENT. No real money was taken.'),
 h('div',{class:'amt'},money(r.amount)),
-table([['Donor',r.donor_name||''],['Giving category',r.category],['Reference',r.reference],['Date and time',when(r.paid_at)],['Payment status','Successful'],r.channel?['Payment method',r.channel]:['','']].filter(function(x){return x[0];})),
+table([['Donor',r.donor_name||''],['Giving category',catLabel(r.category)],['Reference',r.reference],['Date and time',when(r.paid_at)],['Payment status','Successful'],r.channel?['Payment method',r.channel]:['','']].filter(function(x){return x[0];})),
 h('p',{style:'text-align:center;font-size:14px;margin-top:10px'},'Thank you for your generosity. This receipt confirms a payment verified by our payment provider.')),
 h('button',{class:'btn',type:'button',onclick:function(){pdfDownload(r);}},'Download PDF'),
 h('button',{class:'btn alt',type:'button',onclick:function(){pdfShare(r);}},'Share'));}
 var LOGO=null;
 function getLogo(){if(LOGO!==null)return Promise.resolve(LOGO||null);return fetch('tsc-logo.png').then(function(r){return r.blob();}).then(function(b){return new Promise(function(res){var fr=new FileReader();fr.onload=function(){LOGO=fr.result;res(LOGO);};fr.onerror=function(){LOGO='';res(null);};fr.readAsDataURL(b);});}).catch(function(){LOGO='';return null;});}
+function pdfT(x){return TSC_I18N.lang==='fr'?T(x):x;}
+function pdfCat(n){return TSC_I18N.lang==='fr'?catLabel(n):n;}
+function pdfWhen(d){return d?new Date(d).toLocaleString(TSC_I18N.lang==='fr'?'fr-FR':'en-GB',{timeZone:'Africa/Lagos',day:'numeric',month:'long',year:'numeric',hour:'numeric',minute:'2-digit'}):'';}
+function pdfSafe(x){var m={'\u0253':'b','\u0257':'d','\u0199':'k','\u01B4':'y','\u0181':'B','\u018A':'D','\u0198':'K','\u01B3':'Y'};return Array.from(String(x==null?'':x)).map(function(ch){if(ch.charCodeAt(0)<=255)return ch;if(m[ch])return m[ch];return ch.normalize('NFD').replace(/[\u0300-\u036f]/g,'');}).join('').replace(/[^\u0000-\u00FF]/g,'');}
 function buildPdf(r){return getLogo().then(function(logo){
 if(!window.jspdf)throw new Error('The PDF tool could not load. Check your internet connection and try again.');
 var doc=new window.jspdf.jsPDF({unit:'pt',format:'a5'}),W=doc.internal.pageSize.getWidth();
 doc.setFillColor(27,42,74);doc.rect(0,0,W,96,'F');doc.setFillColor(212,175,55);doc.rect(0,96,W,4,'F');
 if(logo){try{doc.addImage(logo,'PNG',W/2-26,10,52,52);}catch(e){}}
 doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('TABERNACLE OF SOLACE CHURCH',W/2,76,{align:'center'});
-doc.setTextColor(212,175,55);doc.setFontSize(10);doc.text('GIVING RECEIPT',W/2,90,{align:'center'});
-var y=130;doc.setTextColor(81,96,127);doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text('Receipt number',W/2,y,{align:'center'});
+doc.setTextColor(212,175,55);doc.setFontSize(10);doc.text(pdfT('GIVING RECEIPT'),W/2,90,{align:'center'});
+var y=130;doc.setTextColor(81,96,127);doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text(pdfT('Receipt number'),W/2,y,{align:'center'});
 doc.setTextColor(27,42,74);doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text(String(r.receipt_no||''),W/2,y+15,{align:'center'});
 doc.setFontSize(24);doc.text(plain(r.amount),W/2,y+52,{align:'center'});
-if(r.test_mode){doc.setTextColor(180,40,40);doc.setFontSize(10);doc.text('TEST PAYMENT. NO REAL MONEY WAS TAKEN.',W/2,y+70,{align:'center'});}
-var rows=[['Donor',r.donor_name||''],['Giving category',r.category],['Reference',r.reference],['Date and time',when(r.paid_at)],['Payment status','Successful']];if(r.channel)rows.push(['Payment method',r.channel]);
+if(r.test_mode){doc.setTextColor(180,40,40);doc.setFontSize(10);doc.text(pdfT('TEST PAYMENT. NO REAL MONEY WAS TAKEN.'),W/2,y+70,{align:'center'});}
+var rows=[[pdfT('Donor'),pdfSafe(r.donor_name||'')],[pdfT('Giving category'),pdfSafe(pdfCat(r.category))],[pdfT('Reference'),r.reference],[pdfT('Date and time'),pdfWhen(r.paid_at)],[pdfT('Payment status'),pdfT('Successful')]];if(r.channel)rows.push([pdfT('Payment method'),pdfSafe(r.channel)]);
 var ry=y+96;rows.forEach(function(x){doc.setTextColor(81,96,127);doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text(x[0],34,ry);doc.setTextColor(27,42,74);doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text(doc.splitTextToSize(String(x[1]),200),W-34,ry,{align:'right'});doc.setDrawColor(214,221,232);doc.line(34,ry+8,W-34,ry+8);ry+=26;});
 doc.setTextColor(81,96,127);doc.setFont('helvetica','italic');doc.setFontSize(9);
-doc.text(doc.splitTextToSize('Thank you for your generosity. This receipt confirms a payment verified by our payment provider.',W-68),W/2,ry+16,{align:'center'});
+doc.text(doc.splitTextToSize(pdfT('Thank you for your generosity. This receipt confirms a payment verified by our payment provider.'),W-68),W/2,ry+16,{align:'center'});
 return doc;});}
 function fname(r){return 'TSC-receipt-'+(r.receipt_no||r.reference)+'.pdf';}
-function pdfDownload(r){buildPdf(r).then(function(d){d.save(fname(r));}).catch(function(e){alert(msgErr(e));});}
-function pdfShare(r){buildPdf(r).then(function(d){var blob=d.output('blob'),file=new File([blob],fname(r),{type:'application/pdf'});
-if(navigator.canShare&&navigator.canShare({files:[file]}))return navigator.share({files:[file],title:'Giving receipt',text:'My giving receipt from '+ORG});
-if(navigator.share)return navigator.share({title:'Giving receipt',text:'Receipt '+(r.receipt_no||'')+' for '+money(r.amount)+' given to '+ORG+'. Reference '+r.reference});
-d.save(fname(r));}).catch(function(e){if(e&&e.name==='AbortError')return;alert(msgErr(e));});}
+function pdfDownload(r){loadCats().catch(function(){}).then(function(){return buildPdf(r);}).then(function(d){d.save(fname(r));}).catch(function(e){alert(T(msgErr(e)));});}
+function pdfShare(r){loadCats().catch(function(){}).then(function(){return buildPdf(r);}).then(function(d){var blob=d.output('blob'),file=new File([blob],fname(r),{type:'application/pdf'});
+if(navigator.canShare&&navigator.canShare({files:[file]}))return navigator.share({files:[file],title:'Giving receipt',text:T('My giving receipt from '+ORG)});
+if(navigator.share)return navigator.share({title:'Giving receipt',text:T('Receipt '+(r.receipt_no||'')+' for '+money(r.amount)+' given to '+ORG+'. Reference '+r.reference)});
+d.save(fname(r));}).catch(function(e){if(e&&e.name==='AbortError')return;alert(T(msgErr(e)));});}
 
 /* ---------- Member giving history ---------- */
-function historyView(){navShow('hist');ST.backTo='hist';
+function historyView(){VIEW='hist';ST.redraw=null;navShow('hist');ST.backTo='hist';
 if(!sb){app.replaceChildren(h('p',{class:'err'},'Giving history could not load. Please reload the page.'));return;}
 if(!ST.user){
 var em=h('input',{class:'in',type:'email',autocomplete:'email',placeholder:'Email address'}),pw=h('input',{class:'in',type:'password',autocomplete:'current-password',placeholder:'Password'}),er=h('p',{class:'err',role:'alert'}),b=h('button',{class:'btn big',type:'button'},'Sign in');
 b.addEventListener('click',function(){er.textContent='';b.disabled=true;sb.auth.signInWithPassword({email:em.value.trim(),password:pw.value}).then(function(r){b.disabled=false;if(r.error){er.textContent='Sign in failed. Check your email and password.';return;}loadUser().then(historyView);});});
 app.replaceChildren(h('div',{class:'card'},h('h2',{class:'serif'},'My giving'),h('p',{class:'muted'},'Sign in with your TSC Community account to see your giving history and download receipts. Gifts you made while signed in appear here.'),em,h('div',{style:'height:8px'}),pw,er,b,h('p',{class:'muted',style:'margin-top:12px'},'No account yet? You can create one in the ',h('a',{href:'community.html',style:'color:var(--gold)'},'TSC Community'),'.')));return;}
 say('Loading your giving...');
-sb.from('giving_transactions').select('id,reference,category_name,amount,currency,status,paid_at,created_at,receipt_no,donor_name,channel,mode').order('created_at',{ascending:false}).limit(300).then(function(r){
+loadCats().catch(function(){}).then(function(){return sb.from('giving_transactions').select('id,reference,category_name,amount,currency,status,paid_at,created_at,receipt_no,donor_name,channel,mode').order('created_at',{ascending:false}).limit(300).then(function(r){
 if(r.error)throw r.error;var rows=r.data||[];
 var cats=rows.map(function(x){return x.category_name;}).filter(function(c,i,a){return a.indexOf(c)===i;});
-var fc=h('select',{class:'in','aria-label':'Filter by category'},h('option',{value:''},'All categories'),cats.map(function(c){return h('option',{value:c},c);}));
+var fc=h('select',{class:'in','aria-label':'Filter by category'},h('option',{value:''},'All categories'),cats.map(function(c){return h('option',{value:c},catLabel(c));}));
 var fs=h('select',{class:'in','aria-label':'Filter by status'},h('option',{value:'success'},'Successful only'),h('option',{value:'all'},'All attempts'));
 var f1=h('input',{class:'in',type:'date','aria-label':'From date'}),f2=h('input',{class:'in',type:'date','aria-label':'To date'});
 var list=h('div',{}),tot=h('div',{class:'sum'});
@@ -267,8 +279,8 @@ function paint(){var out=rows.filter(function(x){if(fs.value==='success'&&x.stat
 var live=out.filter(function(x){return x.status==='success'&&x.mode==='live';}).reduce(function(s,x){return s+Number(x.amount);},0);
 tot.replaceChildren('Total given in this view ',h('b',{},money(live)));
 list.replaceChildren(out.length?out.map(function(x){var ok=x.status==='success';
-var card=h('div',{class:'card',style:ok?'cursor:pointer':''},h('div',{style:'display:flex;justify-content:space-between;gap:10px'},h('h3',{},x.category_name,x.mode==='test'&&h('span',{class:'tag'},'Test')),h('b',{},money(x.amount))),
-h('p',{class:'muted'},when(x.paid_at||x.created_at)),h('p',{class:'muted'},'Ref: '+x.reference+(x.receipt_no?'   Receipt: '+x.receipt_no:'')),
+var card=h('div',{class:'card',style:ok?'cursor:pointer':''},h('div',{style:'display:flex;justify-content:space-between;gap:10px'},h('h3',{},catLabel(x.category_name),x.mode==='test'&&h('span',{class:'tag'},'Test')),h('b',{},money(x.amount))),
+h('p',{class:'muted'},when(x.paid_at||x.created_at)),h('p',{class:'muted'},'Ref: '+x.reference),x.receipt_no&&h('p',{class:'muted'},'Receipt: '+x.receipt_no),
 h('p',{style:'font-size:14px;color:'+(ok?'#9be7a8':'#f2c879')},ok?'Successful':x.status.charAt(0).toUpperCase()+x.status.slice(1)),ok&&h('p',{class:'muted'},'Tap to view receipt'));
 if(ok)card.addEventListener('click',function(){receiptView({organisation:ORG,receipt_no:x.receipt_no,reference:x.reference,donor_name:x.donor_name,category:x.category_name,amount:x.amount,currency:x.currency,paid_at:x.paid_at,channel:x.channel,test_mode:x.mode==='test'},historyView);});
 return card;}):h('div',{class:'card'},h('p',{class:'muted'},'No giving found for these filters.')));}
@@ -276,12 +288,14 @@ return card;}):h('div',{class:'card'},h('p',{class:'muted'},'No giving found for
 app.replaceChildren(h('h2',{class:'serif',style:'color:var(--gold);margin:4px 2px 10px'},'My giving'),
 h('div',{class:'card'},h('div',{class:'row'},fc,fs),h('p',{class:'muted',style:'margin-top:8px'},'From and to date'),h('div',{class:'row'},f1,f2)),tot,h('div',{style:'height:12px'}),list,
 h('button',{class:'btn alt',type:'button',onclick:function(){sb.auth.signOut().then(function(){ST.user=null;ST.token=null;ST.profile=null;historyView();});}},'Sign out'));
-paint();}).catch(function(e){app.replaceChildren(h('div',{class:'card'},h('p',{class:'err'},'We could not load your giving. '+msgErr(e)),h('button',{class:'btn',type:'button',onclick:historyView},'Try again')));});}
+paint();}).catch(function(e){app.replaceChildren(h('div',{class:'card'},h('p',{class:'err'},'We could not load your giving. '+msgErr(e)),h('button',{class:'btn',type:'button',onclick:historyView},'Try again')));});});}
 
 /* ---------- Router ---------- */
 function route(){var q=new URLSearchParams(location.search);window.scrollTo(0,0);
 if(q.get('reference')){resultView(q.get('reference'),q.get('cancelled')==='1');return;}
 if(location.hash==='#history')historyView();else homeView();}
+TSC_I18N.mountButton(document.getElementById('langbtn'));
+TSC_I18N.onChange(function(){loadCatTr().then(function(){if(VIEW==='home')homeView();else if(VIEW==='hist')historyView();else if(ST.redraw)ST.redraw();});});
 window.addEventListener('hashchange',route);
 loadUser().then(route);
 </script>
