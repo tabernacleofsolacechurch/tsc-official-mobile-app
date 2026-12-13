@@ -58,16 +58,16 @@ app.replaceChildren(h('p',{class:'muted'},'Loading...'));
 rest('profiles?select=roles,active&id=eq.'+S.user.id).then(function(p){p=p&&p[0];
 if(!p||!p.active||!p.roles||!p.roles.length){S=null;save();showLogin('This account does not have dashboard access.');return;}
 ME=p;loadAll();}).catch(function(e){S=null;save();showLogin(e.message);});}
-var T=[['overview','Overview'],['prayer_requests','Prayer'],['members','Members'],['new_believer_requests','New believers'],['devotionals','Devotionals'],['programmes','Programmes'],['sermons','Sermons'],['testimonies','Testimonies'],['contact_enquiries','Enquiries'],['gallery_items','Gallery'],['counselling_requests','Counselling'],['finance_records','Finance'],['reports','Reports'],['branches','Branches'],['staff_members','Staff'],['payroll_records','Payroll'],['trustees','Trustees'],['governance_records','Governance'],['branch_reports','Branch reports'],['community','Community'],['bookstore','Books'],['giving','Giving'],['team','Team']];
+var T=[['overview','Overview'],['prayer_requests','Prayer'],['members','Members'],['new_believer_requests','New believers'],['devotionals','Devotionals'],['programmes','Programmes'],['sermons','Sermons'],['testimonies','Testimonies'],['contact_enquiries','Enquiries'],['gallery_items','Gallery'],['counselling_requests','Counselling'],['finance_records','Finance'],['reports','Reports'],['branches','Branches'],['staff_members','Staff'],['payroll_records','Payroll'],['trustees','Trustees'],['governance_records','Governance'],['branch_reports','Branch reports'],['community','Community'],['bookstore','Books'],['giving','Giving'],['ctr','Translations'],['team','Team']];
 var OR={branch_reports:'period.desc',trustees:'full_name.asc',governance_records:'meeting_date.desc.nullslast',staff_members:'full_name.asc',payroll_records:'period.desc',branches:'name.asc',finance_records:'entry_date.desc',devotionals:'publish_date.desc',programmes:'start_at.desc',sermons:'preached_on.desc'};
 var ST={counselling_requests:['new','assigned','scheduled','closed'],testimonies:['pending','published','rejected'],contact_enquiries:['new','contacted','closed'],prayer_requests:['new','received','assigned','followed_up','closed'],members:['new_registration','contacted','active'],new_believer_requests:['new','contacted','followed_up','closed']};
 function isNew(r){return r.status==='new'||r.status==='new_registration'||r.status==='pending';}
-function loadAll(){Promise.all(T.map(function(t){if(t[0]==='reports'||t[0]==='team'||t[0]==='overview'||t[0]==='community'||t[0]==='bookstore'||t[0]==='giving')return Promise.resolve();return rest(t[0]+'?select=*&order='+(OR[t[0]]||'created_at.desc')+'&limit=300').then(function(r){D[t[0]]=r||[];D[t[0]+'_err']='';}).catch(function(e){D[t[0]]=[];D[t[0]+'_err']=e.message;});})).then(function(){render();cmBadge();});}
+function loadAll(){Promise.all(T.map(function(t){if(t[0]==='reports'||t[0]==='team'||t[0]==='overview'||t[0]==='community'||t[0]==='bookstore'||t[0]==='giving'||t[0]==='ctr')return Promise.resolve();return rest(t[0]+'?select=*&order='+(OR[t[0]]||'created_at.desc')+'&limit=300').then(function(r){D[t[0]]=r||[];D[t[0]+'_err']='';}).catch(function(e){D[t[0]]=[];D[t[0]+'_err']=e.message;});})).then(function(){render();cmBadge();});}
 var tabsEl=h('div',{}),listEl=h('div',{});
 function out(){S=null;save();showLogin();}
 function render(){if(!canSee(cur)){var v0=vis()[0];if(v0)cur=v0[0];}app.replaceChildren(
 h('div',{class:'card'},h('p',{class:'muted'},'Signed in as '+S.user.email+' ('+ME.roles.join(', ')+')'),h('button',{class:'btn alt',onclick:out},'Sign out'),h('button',{class:'btn alt',onclick:loadAll},'Refresh')),tabsEl,listEl);drawTabs();drawList();}
-var TV={prayer_requests:['pastoral_admin'],members:['pastoral_admin'],new_believer_requests:['pastoral_admin'],counselling_requests:['pastoral_admin'],contact_enquiries:['pastoral_admin','events_admin'],testimonies:['pastoral_admin','content_editor'],devotionals:['content_editor'],sermons:['content_editor'],programmes:['content_editor','events_admin'],gallery_items:['content_editor','events_admin'],finance_records:['finance_admin'],staff_members:['finance_admin'],payroll_records:['finance_admin'],branch_reports:['finance_admin'],community:['community_admin','community_moderator'],bookstore:['bookstore_admin'],giving:['finance_admin'],team:[],overview:['pastoral_admin','content_editor','events_admin','finance_admin']};
+var TV={prayer_requests:['pastoral_admin'],members:['pastoral_admin'],new_believer_requests:['pastoral_admin'],counselling_requests:['pastoral_admin'],contact_enquiries:['pastoral_admin','events_admin'],testimonies:['pastoral_admin','content_editor'],devotionals:['content_editor'],sermons:['content_editor'],programmes:['content_editor','events_admin'],gallery_items:['content_editor','events_admin'],finance_records:['finance_admin'],staff_members:['finance_admin'],payroll_records:['finance_admin'],branch_reports:['finance_admin'],community:['community_admin','community_moderator'],bookstore:['bookstore_admin'],giving:['finance_admin'],ctr:['content_editor','finance_admin','bookstore_admin','community_admin'],team:[],overview:['pastoral_admin','content_editor','events_admin','finance_admin']};
 function canSee(k){var r=(ME&&ME.roles)||[];if(r.indexOf('super_admin')>-1)return true;return (TV[k]||[]).some(function(x){return r.indexOf(x)>-1;});}
 function vis(){return T.filter(function(t){return canSee(t[0]);});}
 var RL=[['super_admin','Super admin (everything)'],['pastoral_admin','Pastoral: prayer, members, new believers, counselling'],['content_editor','Content: devotionals, sermons, gallery, testimonies'],['events_admin','Events: programmes, gallery, enquiries'],['community_admin','Community: full control (reports, members, topics, guidelines, announcements)'],['community_moderator','Community: review reports and restrict members'],['bookstore_admin','Bookstore: add, edit and publish books'],['finance_admin','Finance: giving dashboard, reports, categories and corrections']];
@@ -378,7 +378,7 @@ list.forEach(function(b){var p=BRP[b.id],locked=p&&p.locked_until&&new Date(p.lo
 parts.push(h('div',{class:'card'},h('p',{class:'nm'},b.name),h('p',{class:'muted'},b.status==='published'?'Listed in the app':'Not listed yet (status: '+b.status+'). A branch must be published to sign in.'),h('p',{},p?'PIN set on '+new Date(p.pin_set_at).toLocaleDateString('en-GB'):'No PIN yet'),locked&&h('p',{class:'err'},'Locked after wrong attempts. Create a new PIN to unlock.'),h('button',{class:'btn',type:'button',onclick:function(){bGenPin(b);}},p?'Create new PIN':'Create PIN')));});
 listEl.replaceChildren.apply(listEl,parts);}
 function drawTabs(){tabsEl.replaceChildren(h('div',{style:'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px'},vis().map(function(t){var n=(D[t[0]]||[]).filter(isNew).length;return h('button',{class:'btn'+(t[0]===cur?'':' alt'),onclick:function(){cur=t[0];flt='all';drawTabs();drawList();}},t[1]+(n?' ('+n+' new)':''));})));}
-function drawList(){if(cur==='community'){drawCommunity();return;}if(cur==='bookstore'){drawBooks();return;}if(cur==='giving'){drawGiving();return;}if(cur==='branch_reports'){drawBR();return;}if(cur==='trustees'){drawTrustees();return;}if(cur==='governance_records'){drawGov();return;}if(cur==='staff_members'){drawStaff();return;}if(cur==='payroll_records'){drawPay();return;}if(cur==='reports'){drawReports();return;}if(cur==='finance_records'){drawFin();return;}if(cur==='overview'){drawOverview();return;}if(cur==='team'){drawTeam();return;}if(cur==='testimonies'){drawTest();return;}if(CT.indexOf(cur)>-1){drawContent();return;}var rows=D[cur]||[];var all=ST[cur].slice();rows.forEach(function(r){if(r.status&&all.indexOf(r.status)<0)all.push(r.status);});
+function drawList(){if(cur==='community'){drawCommunity();return;}if(cur==='bookstore'){drawBooks();return;}if(cur==='giving'){drawGiving();return;}if(cur==='ctr'){drawCtr();return;}if(cur==='branch_reports'){drawBR();return;}if(cur==='trustees'){drawTrustees();return;}if(cur==='governance_records'){drawGov();return;}if(cur==='staff_members'){drawStaff();return;}if(cur==='payroll_records'){drawPay();return;}if(cur==='reports'){drawReports();return;}if(cur==='finance_records'){drawFin();return;}if(cur==='overview'){drawOverview();return;}if(cur==='team'){drawTeam();return;}if(cur==='testimonies'){drawTest();return;}if(CT.indexOf(cur)>-1){drawContent();return;}var rows=D[cur]||[];var all=ST[cur].slice();rows.forEach(function(r){if(r.status&&all.indexOf(r.status)<0)all.push(r.status);});
 var f=h('select',{class:'in'},[h('option',{value:'all'},'All statuses')].concat(all.map(function(s){return h('option',{value:s},s.replace(/_/g,' '));})));
 f.value=flt;f.addEventListener('change',function(){flt=f.value;drawList();});
 var shown=rows.filter(function(r){return flt==='all'||r.status===flt;});
@@ -772,6 +772,54 @@ listEl.replaceChildren(h('button',{class:'btn alt',type:'button',onclick:functio
 h('div',{class:'card'},h('h3',{},row.title),h('p',{class:'muted'},'English is edited with the normal Edit button. Pick a language below. Only Published versions appear in the app. If a language is not published, readers see the English original with a clear note.'),tabs),ref,
 h('div',{class:'card'},h('h3',{},dtName(lang)+' version'),form,h('label',{class:'fl'},'Status',st),msg,sv));
 }).catch(function(e){listEl.replaceChildren(h('button',{class:'btn alt',type:'button',onclick:drawList},'Back'),h('p',{class:'err'},'Could not load translations: '+e.message+'. Please check that the database update has been run.'));});}
+
+var CT_ENT=[
+{k:'programme',label:'Programmes',table:'programmes',title:'title',order:'start_at.desc',fields:[['title','Title','text'],['description','Description','area']]},
+{k:'sermon',label:'Sermons and audio',table:'sermons',title:'title',order:'preached_on.desc',fields:[['title','Title','text'],['description','Description','area']]},
+{k:'book',label:'Books (descriptions only)',table:'bookstore_books',title:'title',order:'sort_order.asc',fields:[['subtitle','Subtitle','text'],['description','Description','area'],['category','Category','text']]},
+{k:'giving_category',label:'Giving categories',table:'giving_categories',title:'name',order:'sort_order.asc',fields:[['name','Name','text'],['description','Description','area']]},
+{k:'community_category',label:'Community topics',table:'community_categories',title:'name',order:'sort_order.asc',fields:[['name','Name','text'],['description','Description','area']]},
+{k:'gallery_item',label:'Photo captions',table:'gallery_items',title:'caption',order:'event_date.desc.nullslast',fields:[['caption','Caption','text']]}
+];
+var CTS={ent:'programme',lang:'yo'};
+function ctEnt(k){for(var i=0;i<CT_ENT.length;i++)if(CT_ENT[i].k===k)return CT_ENT[i];return CT_ENT[0];}
+function drawCtr(){
+var E=ctEnt(CTS.ent),box=h('div',{});
+var sel=h('select',{class:'in'},CT_ENT.map(function(x){return h('option',{value:x.k},x.label);}));sel.value=CTS.ent;
+sel.addEventListener('change',function(){CTS.ent=sel.value;drawCtr();});
+listEl.replaceChildren(h('div',{class:'card'},h('h3',{},'Translate church content'),h('p',{class:'muted'},'Choose a kind of content, then an item. Titles of books and the original text are never changed. Only Published translations appear in the app. Where no translation is published, readers see the original with a note.'),sel),box);
+box.replaceChildren(h('p',{class:'muted'},'Loading...'));
+Promise.all([rest(E.table+'?select=*&order='+E.order+'&limit=300'),rest('content_translations?select=entity_id,lang,status&entity=eq.'+E.k+'&limit=2000')]).then(function(r){
+var rows=r[0]||[],trs=r[1]||[],st={};trs.forEach(function(t){st[t.entity_id+'|'+t.lang]=t.status;});
+var langs=[['yo','YO'],['ig','IG'],['ha','HA'],['fr','FR']];
+if(!rows.length){box.replaceChildren(h('p',{class:'muted'},'Nothing here yet.'));return;}
+box.replaceChildren.apply(box,rows.map(function(x){var title=x[E.title]||'(no title)';
+return h('div',{class:'card',style:'cursor:pointer',onclick:function(){ctItem(E,x);}},h('p',{class:'nm'},title),h('p',{class:'muted'},langs.map(function(l){var v=st[x.id+'|'+l[0]];return l[1]+': '+(v?dtLabel(v).toLowerCase():'not started');}).join('   ')));}));
+}).catch(function(e){box.replaceChildren(h('p',{class:'err'},'Could not load: '+e.message+'. Please check that the database update has been run.'));});}
+function ctItem(E,item){
+var lang=CTS.lang;
+listEl.replaceChildren(h('p',{class:'muted'},'Loading...'));
+rest('content_translations?select=*&entity=eq.'+E.k+'&entity_id=eq.'+encodeURIComponent(item.id)).then(function(rows){rows=rows||[];
+var byLF={};rows.forEach(function(t){byLF[t.lang+'|'+t.field]=t;});
+var els={};
+var tabs=h('div',{style:'display:flex;gap:8px;flex-wrap:wrap;margin:10px 0'},DTL.map(function(l){var any=rows.filter(function(t){return t.lang===l[0];})[0];return h('button',{class:'btn'+(l[0]===lang?'':' alt'),type:'button',onclick:function(){CTS.lang=l[0];ctItem(E,item);}},l[1]+(any?' ('+dtLabel(any.status)+')':''));}));
+var ref=h('details',{class:'card'},h('summary',{},'Show the original (English)'),E.fields.map(function(f){return item[f[0]]?h('div',{style:'margin:8px 0'},h('p',{class:'muted'},f[1]),h('p',{style:'white-space:pre-wrap;overflow-wrap:anywhere'},item[f[0]])):null;}));
+var form=E.fields.map(function(f){var e=h(f[2]==='area'?'textarea':'input',f[2]==='area'?{class:'in',rows:'5'}:{class:'in',type:'text'});var ex=byLF[lang+'|'+f[0]];e.value=ex?ex.value:'';els[f[0]]=e;return h('label',{class:'fl'},f[1],e);});
+var cur0=rows.filter(function(t){return t.lang===lang;})[0];
+var stSel=h('select',{class:'in'},DTS.map(function(x){return h('option',{value:x[0]},x[1]);}));stSel.value=cur0?cur0.status:'draft';
+var msg=h('p',{class:'muted'}),sv=h('button',{class:'btn',type:'button'},'Save '+dtName(lang)+' translation');
+sv.addEventListener('click',function(){var status=stSel.value,up=[],del=[];
+E.fields.forEach(function(f){var v=els[f[0]].value.trim();if(v)up.push({entity:E.k,entity_id:item.id,lang:lang,field:f[0],value:v,status:status,translated_by:S.user.id,reviewed_by:(status==='completed'||status==='published')?S.user.id:null,updated_at:new Date().toISOString()});else if(byLF[lang+'|'+f[0]])del.push(f[0]);});
+if(!up.length&&!del.length){msg.textContent='Enter the translation first.';return;}
+if((status==='completed'||status==='published')&&!up.length){msg.textContent='Add at least one translated field before marking this Completed or Published.';return;}
+if(status==='published'&&!window.confirm('Publish the '+dtName(lang)+' translation? Readers who chose this language will see it.'))return;
+sv.disabled=true;msg.textContent='Saving...';
+var jobs=[];
+if(up.length)jobs.push(rest('content_translations?on_conflict=entity,entity_id,lang,field',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=representation'},body:JSON.stringify(up)}));
+del.forEach(function(fn){jobs.push(rest('content_translations?entity=eq.'+E.k+'&entity_id=eq.'+encodeURIComponent(item.id)+'&lang=eq.'+lang+'&field=eq.'+fn,{method:'DELETE'}));});
+Promise.all(jobs).then(function(){ctItem(E,item);}).catch(function(e){sv.disabled=false;msg.textContent='Could not save: '+e.message;});});
+listEl.replaceChildren(h('button',{class:'btn alt',type:'button',onclick:drawCtr},'Back'),h('div',{class:'card'},h('h3',{},item[E.title]||'(no title)'),tabs),ref,h('div',{class:'card'},h('h3',{},dtName(lang)+' translation'),form,h('label',{class:'fl'},'Status',stSel),msg,sv));
+}).catch(function(e){listEl.replaceChildren(h('button',{class:'btn alt',type:'button',onclick:drawCtr},'Back'),h('p',{class:'err'},'Could not load: '+e.message));});}
 
 boot();
 </script></body></html>

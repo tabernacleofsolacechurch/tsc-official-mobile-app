@@ -68,7 +68,7 @@ function sec(t,x){return x?h('div',{},h('h3',{},t),paras(x)):null;}
 function cov(u){u=String(u||'');if(/^https:\/\//i.test(u))return u;if(/^[A-Za-z0-9_\-\/.]+$/.test(u)&&u.indexOf('..')<0)return u;return '';}
 function coverEl(b,cls){var u=cov(b.cover_url);return u?h('img',{src:u,alt:'Cover of '+b.title,loading:'lazy',class:cls||''}):h('div',{class:'nocov'},b.title);}
 var BKS=null,BQ='',BC='All';
-function loadBooks(){return api('bookstore_books?select=*&is_published=eq.true&order=sort_order.asc&limit=200').then(function(r){BKS=r;return r;});}
+function loadBooks(){return api('bookstore_books?select=*&is_published=eq.true&order=sort_order.asc&limit=200').then(function(r){return trList('book',r,['subtitle','description','category']);}).then(function(r){BKS=r;return r;});}
 function books(){say('Loading...');loadBooks().then(function(rows){
 var cats=['All'].concat(rows.map(function(b){return b.category;}).filter(function(c,i,a){return c&&a.indexOf(c)===i;}));
 var si=h('input',{type:'search',class:'in',placeholder:'Search books','aria-label':'Search books',maxlength:'60'});si.value=BQ;
@@ -79,9 +79,9 @@ if(!f.length){grid.replaceChildren(h('p',{class:'muted'},'No books match your se
 f.forEach(function(b){grid.append(h('div',{class:'bk',tabindex:'0',role:'link',onclick:function(){go('book/'+b.id);},onkeydown:function(e){if(e.key==='Enter')go('book/'+b.id);}},coverEl(b),h('h3',{},b.title),b.is_featured&&h('p',{class:'muted',style:'color:var(--gold)'},'Featured'),h('p',{class:'muted'},b.price_text||'See price on Selar')));});}
 si.addEventListener('input',function(){BQ=si.value;draw();});
 var chips=h('div',{class:'chips'},cats.map(function(c){return h('button',{type:'button',class:'chip'+(BC===c?' on':''),onclick:function(){BC=c;books();}},c);}));
-app.replaceChildren(h('div',{class:'card'},h('h2',{},'TSC Bookstore'),h('p',{class:'muted'},'Books by Apostle Oluwaseun Israel. Tap a book to see more and buy.')),si,h('div',{style:'height:10px'}),cats.length>2?chips:null,rows.length?grid:h('div',{class:'card'},h('p',{class:'muted'},'Books will appear here soon.')));
+app.replaceChildren(h('div',{class:'card'},h('h2',{},'TSC Bookstore'),h('p',{class:'muted'},'Books by Apostle Oluwaseun Israel. Tap a book to see more and buy.')),trNote(),si,h('div',{style:'height:10px'}),cats.length>2?chips:null,rows.length?grid:h('div',{class:'card'},h('p',{class:'muted'},'Books will appear here soon.')));
 if(rows.length)draw();}).catch(function(e){fail(e,books);});}
-function bookOne(id){say('Loading...');api('bookstore_books?select=*&is_published=eq.true&id=eq.'+encodeURIComponent(id)).then(function(r){var b=r[0];
+function bookOne(id){say('Loading...');api('bookstore_books?select=*&is_published=eq.true&id=eq.'+encodeURIComponent(id)).then(function(r){return trList('book',r,['subtitle','description','category']);}).then(function(r){var b=r[0];
 if(!b){app.replaceChildren(h('button',{class:'btn alt',onclick:function(){go('books');}},'Back'),h('p',{class:'muted',style:'margin-top:12px'},'This book is not available.'));return;}
 var u=safe(b.buy_url);
 app.replaceChildren(h('button',{class:'btn alt',style:'margin:0 0 12px',onclick:function(){go('books');}},'Back to bookstore'),
@@ -93,6 +93,13 @@ b.description&&h('div',{style:'margin-top:8px'},paras(b.description)),
 u?h('div',{style:'text-align:center;margin-top:10px'},h('a',{class:'btn',href:u,target:'_blank',rel:'noopener'},'BUY NOW')):h('p',{class:'muted',style:'text-align:center'},'Purchase link coming soon.'),
 h('p',{class:'muted',style:'text-align:center;margin-top:8px'},'Payment opens securely on Selar.')));
 }).catch(function(e){fail(e,function(){bookOne(id);});});}
+var TRMISS=false;
+function trList(entity,rows,fields){TRMISS=false;var L=TSC_I18N.lang;if(L==='en'||!rows||!rows.length)return Promise.resolve(rows);
+var ids=rows.map(function(r){return r.id;}).filter(Boolean);if(!ids.length)return Promise.resolve(rows);
+return api('content_translations?select=entity_id,field,value&entity=eq.'+entity+'&lang=eq.'+L+'&status=eq.published&entity_id=in.('+ids.join(',')+')').then(function(tr){var m={};tr.forEach(function(x){(m[x.entity_id]=m[x.entity_id]||{})[x.field]=x.value;});
+return rows.map(function(r){var t=m[r.id];if(!t){TRMISS=true;return r;}var o=Object.assign({},r),got=false;fields.forEach(function(f){if(t[f]){o[f]=t[f];got=true;}});if(!got)TRMISS=true;return o;});}).catch(function(){TRMISS=true;return rows;});}
+function trNote(){return (TRMISS&&TSC_I18N.lang!=='en')?h('p',{class:'banner'},'Some content is not yet available in '+TSC_I18N.name(TSC_I18N.lang)+'. The original is shown where a translation is missing.'):null;}
+function putList(els){app.replaceChildren.apply(app,[trNote()].concat(els));}
 function welcomeCard(){return h('div',{class:'card'},h('h2',{},'Welcome'),h('p',{},'A tabernacle of solace for the nations, where the broken find comfort, the bound find freedom and the weary find rest.'));}
 function giveCard(){return h('div',{class:'card',style:'border:1px solid var(--gold);border-top:4px solid var(--gold);text-align:center'},h('p',{class:'muted',style:'letter-spacing:.12em'},'TABERNACLE OF SOLACE CHURCH'),h('h2',{style:'letter-spacing:.06em;margin:4px 0'},'GIVE WITH PURPOSE'),h('p',{class:'muted'},'Tithes, offerings, seeds of faith and donations, paid securely through Paystack.'),h('button',{class:'btn',onclick:function(){location.href='give.html';}},'Give Now'));}
 function home(){app.replaceChildren(welcomeCard(),h('p',{class:'muted',style:'text-align:center'},'Loading...'));
@@ -128,10 +135,10 @@ app.replaceChildren(h('button',{class:'btn alt',onclick:function(){DV=null;go('d
 (ref||txt)&&h('p',{class:'q'},ref+(txt?(ref?': ':'')+txt:'')),
 sec('Message',v.message),sec('Application',v.application),sec('Reflection',v.reflection),sec('Prayer points',v.prayer_points),sec('Prayer',v.prayer),v.related_reading&&h('p',{class:'muted'},'Related reading: '+v.related_reading)));
 }).catch(function(e){fail(e,function(){devoOne(id);});});}
-function prog(){say('Loading...');api('programmes?select=*&order=start_at.asc&limit=40').then(function(rows){
+function prog(){say('Loading...');api('programmes?select=*&order=start_at.asc&limit=40').then(function(rows){return trList('programme',rows,['title','description']);}).then(function(rows){
 var now=Date.now()-864e5;var up=rows.filter(function(p){return new Date(p.start_at)>=now;});
 if(!up.length)return say('No upcoming programmes right now. Please check back soon.');
-app.replaceChildren.apply(app,up.map(function(p){return h('div',{class:'card'},
+putList(up.map(function(p){return h('div',{class:'card'},
 safe(p.banner_url)&&h('img',{class:'ban',src:safe(p.banner_url),alt:'',loading:'lazy'}),
 h('h3',{},p.title),h('p',{class:'muted'},dt(p.start_at,1)+(p.end_at?' to '+dt(p.end_at,1):'')),
 (p.venue_name||p.venue_address)&&h('p',{},[p.venue_name,p.venue_address].filter(Boolean).join(', ')),
@@ -140,9 +147,9 @@ h('p',{class:'muted'},p.is_paid?(p.price_text||'Paid'):'Free'),
 p.contact_info&&h('p',{class:'muted'},p.contact_info),
 safe(p.map_url)&&h('a',{class:'btn alt',href:safe(p.map_url),target:'_blank',rel:'noopener'},'Map'));}));
 }).catch(function(e){fail(e,prog);});}
-function serm(){say('Loading...');api('sermons?select=id,title,speaker,preached_on,description,scripture_refs,category,video_url,audio_url&order=preached_on.desc&limit=50').then(function(rows){
+function serm(){say('Loading...');api('sermons?select=id,title,speaker,preached_on,description,scripture_refs,category,video_url,audio_url&order=preached_on.desc&limit=50').then(function(rows){return trList('sermon',rows,['title','description']);}).then(function(rows){
 if(!rows.length)return say('No sermons yet.');
-app.replaceChildren.apply(app,rows.map(function(s){return h('div',{class:'card'},h('h3',{},s.title),
+putList(rows.map(function(s){return h('div',{class:'card'},h('h3',{},s.title),
 h('p',{class:'muted'},[s.speaker,dt(s.preached_on),list(s.scripture_refs)].filter(Boolean).join(' · ')),
 paras(s.description),
 safe(s.audio_url)&&h('audio',{controls:'',preload:'none',src:safe(s.audio_url)}),
@@ -275,7 +282,7 @@ if(!act.length)parts.push(h('p',{class:'muted'},'The schedule will appear here s
 act.forEach(function(r){parts.push(h('div',{class:'card'},h('h3',{},r.title||'Programme'),h('p',{class:'muted'},dn(r.day_of_week)+', '+tm(r.start_time)+' to '+tm(r.end_time)),r.speaker&&h('p',{},'With '+r.speaker),paras(r.description)));});
 app.replaceChildren.apply(app,parts);}).catch(function(e){fail(e,radio);});}
 function aud(){say('Loading...');
-Promise.all([apiO('audio_categories','*','sort.asc'),apiO('sermons','id,title,speaker,preached_on,description,category,audio_url','preached_on.desc','&audio_url=not.is.null')]).then(function(r){
+Promise.all([apiO('audio_categories','*','sort.asc'),apiO('sermons','id,title,speaker,preached_on,description,category,audio_url','preached_on.desc','&audio_url=not.is.null').then(function(rows){return trList('sermon',rows,['title','description']);})]).then(function(r){
 var cats=r[0].filter(function(c){return c.active!==false;}),all=r[1].filter(function(x){return safe(x.audio_url);});
 var cs='';var box=h('div',{});
 function draw(){
@@ -286,12 +293,12 @@ box.replaceChildren.apply(box,kids);}
 draw();
 app.replaceChildren(back(),h('div',{class:'card'},h('h2',{},'Audio Library')),box);
 }).catch(function(e){fail(e,aud);});}
-function gal(){say('Loading...');apiO('gallery_items','*','created_at.desc').then(function(rows){
+function gal(){say('Loading...');apiO('gallery_items','*','created_at.desc').then(function(rows){return trList('gallery_item',rows,['caption']);}).then(function(rows){
 var g=rows.filter(function(x){return safe(x.image_url);});
 var parts=[back(),h('div',{class:'card'},h('h2',{},'Gallery'))];
 if(!g.length)parts.push(h('p',{class:'muted'},'Photos will appear here soon.'));
 g.forEach(function(x){parts.push(h('div',{class:'card'},h('a',{href:safe(x.image_url),target:'_blank',rel:'noopener'},h('img',{class:'ban',src:safe(x.thumb_url)||safe(x.image_url),alt:x.alt_text||x.caption||'',loading:'lazy'})),x.caption&&h('p',{},x.caption),(x.event_name||x.event_date)&&h('p',{class:'muted'},[x.event_name,x.event_date?dt(x.event_date):''].filter(Boolean).join(' - '))));});
-app.replaceChildren.apply(app,parts);}).catch(function(e){fail(e,gal);});}
+if(trNote())parts.splice(1,0,trNote());app.replaceChildren.apply(app,parts);}).catch(function(e){fail(e,gal);});}
 function test(){say('Loading...');apiO('app_published_testimonies','display_name,attribution,published_text','created_at.desc').then(function(rows){
 var t=rows.filter(function(x){return x.published_text;});
 var parts=[back(),h('div',{class:'card'},h('h2',{},'Testimonies'),h('p',{class:'muted'},'Give God the glory for what He has done.'),h('button',{class:'btn',onclick:function(){go('tform');}},'Share your testimony'))];
@@ -388,7 +395,7 @@ var hl=['about','pray','join','nb','radio','aud','gal','test','tform','bran','ct
 window.scrollTo(0,0);
 if(r==='devo'&&p[1])devoOne(p[1]);else if(r==='devo')devoList();else if(r==='prog')prog();else if(r==='serm')serm();else if(r==='about')about();else if(r==='conn')conn();else if(r==='pray')fPray();else if(r==='join')fJoin();else if(r==='nb')fNew();else if(r==='radio')radio();else if(r==='aud')aud();else if(r==='gal')gal();else if(r==='test')test();else if(r==='tform')fTest();else if(r==='ctc')fCtc();else if(r==='plan'){pview=0;plan();}else if(r==='coun')fCoun();else if(r==='bran')bran();else if(r==='books')books();else if(r==='book'&&p[1])bookOne(p[1]);else home();}
 TSC_I18N.mountButton(document.getElementById('langbtn'));
-TSC_I18N.onChange(function(){DV=null;var q=(location.hash||'#home').slice(1).split('/')[0];if(q===''||q==='home'||q==='devo'||q==='conn')route();});
+TSC_I18N.onChange(function(){DV=null;var q=(location.hash||'#home').slice(1).split('/')[0];if(q===''||q==='home'||q==='devo'||q==='conn'||q==='prog'||q==='serm'||q==='aud'||q==='gal'||q==='books'||q==='book'){BC='All';route();}});
 window.addEventListener('hashchange',route);route();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script></body></html>
