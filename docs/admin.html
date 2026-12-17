@@ -479,11 +479,11 @@ function cmWho(m,id){var p=m[id];return p?p.display_name+' (@'+p.username+')':'U
 function cmWhen(d){return d?new Date(d).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'}):'';}
 function cmBadge(){if(!canSee('community'))return;rest('community_reports?select=id&status=eq.open&limit=100').then(function(r){D.community=(r||[]).map(function(){return {status:'new'};});drawTabs();}).catch(function(){});}
 function drawCommunity(){
-var subs=[['reports','Reports'],['members','Members']].concat(cmAdmin()?[['topics','Topics'],['rules','Guidelines'],['announce','Announce']]:[]).concat([['log','Activity']]);
+var subs=[['reports','Reports'],['members','Members']].concat(cmAdmin()?[['topics','Topics'],['studies','Bible studies'],['rules','Guidelines'],['announce','Announce']]:[]).concat([['log','Activity']]);
 var box=h('div',{});
 listEl.replaceChildren(h('div',{style:'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px'},subs.map(function(x){return h('button',{class:'btn'+(CS.sub===x[0]?'':' alt'),type:'button',onclick:function(){CS.sub=x[0];drawCommunity();}},x[1]);})),box);
-var fn={reports:cmReports,members:cmMembers,topics:cmTopics,rules:cmRules,announce:cmAnnounce,log:cmLog}[CS.sub]||cmReports;
-if(!cmAdmin()&&(CS.sub==='topics'||CS.sub==='rules'||CS.sub==='announce'))fn=cmReports;
+var fn={reports:cmReports,members:cmMembers,topics:cmTopics,rules:cmRules,announce:cmAnnounce,studies:cmStudies,log:cmLog}[CS.sub]||cmReports;
+if(!cmAdmin()&&(CS.sub==='topics'||CS.sub==='rules'||CS.sub==='announce'||CS.sub==='studies'))fn=cmReports;
 fn(box);}
 function cmErr(box,m,e){box.replaceChildren(h('p',{class:'err'},m+': '+e.message));}
 function cmReports(box){
@@ -779,6 +779,8 @@ var CT_ENT=[
 {k:'book',label:'Books (descriptions only)',table:'bookstore_books',title:'title',order:'sort_order.asc',fields:[['subtitle','Subtitle','text'],['description','Description','area'],['category','Category','text']]},
 {k:'giving_category',label:'Giving categories',table:'giving_categories',title:'name',order:'sort_order.asc',fields:[['name','Name','text'],['description','Description','area']]},
 {k:'community_category',label:'Community topics',table:'community_categories',title:'name',order:'sort_order.asc',fields:[['name','Name','text'],['description','Description','area']]},
+{k:'study',label:'Bible studies',table:'community_studies',title:'title',order:'sort_order.asc',fields:[['title','Title','text'],['description','Description','area']]},
+{k:'study_lesson',label:'Bible study lessons',table:'community_study_lessons',title:'title',order:'created_at.desc',fields:[['title','Title','text'],['scripture_ref','Bible passage (reference)','text'],['scripture_text','Bible passage (text)','area'],['body','Lesson','area'],['questions','Reflection questions','area']]},
 {k:'gallery_item',label:'Photo captions',table:'gallery_items',title:'caption',order:'event_date.desc.nullslast',fields:[['caption','Caption','text']]}
 ];
 var CTS={ent:'programme',lang:'yo'};
@@ -820,6 +822,36 @@ del.forEach(function(fn){jobs.push(rest('content_translations?entity=eq.'+E.k+'&
 Promise.all(jobs).then(function(){ctItem(E,item);}).catch(function(e){sv.disabled=false;msg.textContent='Could not save: '+e.message;});});
 listEl.replaceChildren(h('button',{class:'btn alt',type:'button',onclick:drawCtr},'Back'),h('div',{class:'card'},h('h3',{},item[E.title]||'(no title)'),tabs),ref,h('div',{class:'card'},h('h3',{},dtName(lang)+' translation'),form,h('label',{class:'fl'},'Status',stSel),msg,sv));
 }).catch(function(e){listEl.replaceChildren(h('button',{class:'btn alt',type:'button',onclick:drawCtr},'Back'),h('p',{class:'err'},'Could not load: '+e.message));});}
+
+function csForm(fields,vals,label,onSave){var els={},msg=h('p',{class:'muted'}),b=h('button',{class:'btn',type:'button'},label);
+var form=fields.map(function(f){var e;if(f[2]==='area')e=h('textarea',{class:'in',rows:'7'});else if(f[2]==='select')e=h('select',{class:'in'},f[3].map(function(o){return h('option',{value:o[0]},o[1]);}));else e=h('input',{class:'in',type:f[2]==='number'?'number':'text'});
+var v=vals&&vals[f[0]]!=null?vals[f[0]]:(f[4]!=null?f[4]:'');e.value=v;els[f[0]]=e;return h('label',{class:'fl'},f[1],e);});
+b.addEventListener('click',function(){var o={};fields.forEach(function(f){var v=els[f[0]].value.trim();o[f[0]]=f[2]==='number'?(v===''?null:parseInt(v,10)):(v||null);});
+for(var i=0;i<fields.length;i++){if(fields[i][5]&&(o[fields[i][0]]==null||o[fields[i][0]]==='')){msg.textContent='Please fill in: '+fields[i][1];return;}}
+b.disabled=true;msg.textContent='Saving...';Promise.resolve(onSave(o)).catch(function(e){b.disabled=false;msg.textContent='Could not save: '+e.message;});});
+return h('div',{},form,msg,b);}
+function cmStudies(box){
+box.replaceChildren(h('p',{class:'muted'},'Loading...'));
+Promise.all([rest('community_studies?select=*&order=sort_order.asc'),rest('community_study_lessons?select=*&order=lesson_no.asc')]).then(function(r){
+var studies=r[0]||[],lessons=r[1]||[],again=function(){cmStudies(box);};
+var SF=[['title','Study title','text',null,'',1],['scripture_range','Bible passage range (for example Romans 1 to 8)','text'],['description','Description','area'],['status','Status','select',[['draft','Draft'],['published','Published'],['archived','Archived']],'draft'],['sort_order','Display order','number',null,'0']];
+var addStudy=h('div',{class:'card'},h('h3',{},'Add a Bible study'));
+var addBtn=h('button',{class:'btn',type:'button',onclick:function(){addBtn.remove();addStudy.append(csForm(SF,{sort_order:studies.length+1},'Create study',function(o){return rest('community_studies',{method:'POST',body:JSON.stringify(o)}).then(again);}));}},'Add a study');addStudy.append(addBtn);
+function lessonCard(st,l){var msg=h('p',{class:'muted'}),body=h('div',{style:'display:none;margin-top:10px'}),open=false;
+var LF=[['lesson_no','Lesson number','number',null,'',1],['title','Lesson title','text',null,'',1],['scripture_ref','Bible passage (reference)','text'],['scripture_text','Bible passage (text)','area'],['body','Lesson content','area'],['questions','Reflection questions (one per line)','area']];
+function pub(on){msg.textContent=on?'Publishing...':'Unpublishing...';rest('rpc/community_publish_lesson',{method:'POST',body:JSON.stringify({p_lesson:l.id,p_publish:on})}).then(again).catch(function(e){msg.textContent='Could not do that: '+e.message;});}
+return h('div',{style:'border-top:1px solid #3a4d78;padding:10px 0'},h('p',{class:'nm'},'Lesson '+l.lesson_no+': '+l.title),h('p',{class:'muted'},l.status==='published'?'Published. Members can discuss it.':'Draft. Members cannot see it yet.'),
+h('div',{style:'display:flex;gap:8px;flex-wrap:wrap'},h('button',{class:'btn alt',type:'button',onclick:function(){open=!open;if(open&&!body.firstChild)body.append(csForm(LF,l,'Save lesson',function(o){o.study_id=st.id;o.updated_at=new Date().toISOString();return rest('community_study_lessons?id=eq.'+l.id,{method:'PATCH',body:JSON.stringify(o)}).then(again);}));body.style.display=open?'block':'none';}},'Edit'),
+l.status==='published'?h('button',{class:'btn alt',type:'button',onclick:function(){if(window.confirm('Unpublish this lesson? Its discussion will be hidden.'))pub(false);}},'Unpublish'):h('button',{class:'btn',type:'button',onclick:function(){if(window.confirm('Publish this lesson? This opens its discussion for members.'))pub(true);}},'Publish'),
+l.status!=='published'&&h('button',{class:'btn alt',type:'button',onclick:function(){if(window.confirm('Delete this draft lesson?'))rest('community_study_lessons?id=eq.'+l.id,{method:'DELETE'}).then(again).catch(function(e){msg.textContent='Could not delete: '+e.message;});}},'Delete')),msg,body);}
+function studyCard(st){var ls=lessons.filter(function(l){return l.study_id===st.id;}),body=h('div',{style:'display:none;margin-top:10px'}),open=false;
+var LF=[['lesson_no','Lesson number','number',null,'',1],['title','Lesson title','text',null,'',1],['scripture_ref','Bible passage (reference)','text'],['scripture_text','Bible passage (text)','area'],['body','Lesson content','area'],['questions','Reflection questions (one per line)','area']];
+var nextNo=ls.reduce(function(m,l){return Math.max(m,l.lesson_no);},0)+1,addL=h('div',{style:'margin-top:10px'}),addLB=h('button',{class:'btn alt',type:'button',onclick:function(){addLB.remove();addL.append(csForm(LF,{lesson_no:nextNo},'Add lesson',function(o){o.study_id=st.id;return rest('community_study_lessons',{method:'POST',body:JSON.stringify(o)}).then(again);}));}},'Add a lesson');addL.append(addLB);
+return h('div',{class:'card'},h('p',{class:'nm'},st.title),h('p',{class:'muted'},[st.status,st.scripture_range,ls.length+' lessons'].filter(Boolean).join(' - ')),
+h('button',{class:'btn alt',type:'button',onclick:function(){open=!open;if(open&&!body.firstChild)body.append(csForm(SF,st,'Save study',function(o){o.updated_at=new Date().toISOString();return rest('community_studies?id=eq.'+st.id,{method:'PATCH',body:JSON.stringify(o)}).then(again);}));body.style.display=open?'block':'none';}},'Edit study'),body,
+h('div',{style:'margin-top:8px'},ls.map(function(l){return lessonCard(st,l);}),addL));}
+box.replaceChildren.apply(box,[h('p',{class:'muted'},'Create a study, add lessons, then publish each lesson. Publishing a lesson opens a discussion for it in the Bible Study topic. Members mark lessons complete and see their progress. To translate a study or lesson, use the Translations tab.'),addStudy].concat(studies.map(studyCard)));
+}).catch(function(e){cmErr(box,'Could not load studies (has the database update been run?)',e);});}
 
 boot();
 </script></body></html>

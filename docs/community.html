@@ -34,6 +34,7 @@ nav button{flex:1;background:none;border:0;color:var(--ala);opacity:.65;padding:
 nav button.on{color:var(--gold);opacity:1;font-weight:700}
 .serif,header h1,.card h2{font-family:Georgia,"Iowan Old Style","Times New Roman",serif}
 header{position:relative}
+.cm.acc{border-left-color:var(--gold)}
 .langbtn{position:absolute;right:14px;top:16px;background:rgba(27,42,74,.85);border:1px solid var(--gold);color:var(--gold);border-radius:999px;padding:7px 13px;font-size:13px;font-family:inherit;cursor:pointer}
 .back{position:absolute;left:14px;top:18px;color:var(--gold);font-size:14px;text-decoration:none}
 .hero{border-top:3px solid var(--gold)}
@@ -122,6 +123,8 @@ function cn(c){return (ST.catTr&&ST.catTr[c.id]&&ST.catTr[c.id].name)||c.name;}
 function refreshUnread(){sb.from('community_notifications').select('id',{count:'exact',head:true}).eq('user_id',ST.user.id).eq('is_read',false).then(function(r){ST.unread=r.count||0;if(nav.style.display==='flex')navShow(true);});}
 function go(){window.scrollTo(0,0);var m=/^#post=([0-9a-f-]{36})$/i.exec(location.hash);
 if(m){postPage(m[1]);return;}
+var ms=/^#study=([0-9a-f-]{36})$/i.exec(location.hash);if(ms){studyPage(ms[1]);return;}
+var ml=/^#lesson=([0-9a-f-]{36})$/i.exec(location.hash);if(ml){lessonPage(ml[1]);return;}
 if(TAB==='rules')rulesPage();else if(TAB==='me')profilePage();else if(TAB==='alerts')alertsPage();else if(TAB==='new')composePage();else homePage();}
 function welcome(){
 var sg=MODE==='signup';
@@ -221,9 +224,11 @@ sb.from('community_reports').insert(row).then(function(r){b.disabled=false;if(r.
 ov=sheet('Report this '+kind,h('div',{},h('p',{class:'muted'},'Reports go to the moderators and are never shown to the author.'),h('label',{class:'fl'},'Reason',why),h('label',{class:'fl'},'Details',det),msg,b,h('button',{class:'btn alt',type:'button',onclick:function(){ov.remove();}},'Cancel')));}
 
 function homePage(){
+if(FILTER.mode==='studies'){studiesPage();return;}
 var p=ST.profile,q=FILTER.q.trim(),mode=FILTER.mode;
-var sel='id,category_id,author_id,title,body,image_url,is_pinned,is_locked,like_count,comment_count,created_at';
+var sel='id,category_id,author_id,title,body,image_url,is_pinned,is_locked,like_count,comment_count,created_at,accepted_comment_id,study_lesson_id';
 function run(ids){var qq=sb.from('community_posts').select(sel).eq('status','published');if(ids)qq=qq.in('id',ids);if(FILTER.cat)qq=qq.eq('category_id',FILTER.cat);
+if(mode==='unanswered'){var qc=ST.cats.filter(function(x){return x.name==='Biblical Questions';})[0];qq=qq.eq('category_id',qc?qc.id:'00000000-0000-0000-0000-000000000000').is('accepted_comment_id',null);}
 if(q){var s2=q.replace(/[%,()*\\]/g,' ');qq=qq.or('title.ilike.%'+s2+'%,body.ilike.%'+s2+'%');}
 if(mode==='trending')qq=qq.gte('created_at',new Date(Date.now()-30*864e5).toISOString()).order('created_at',{ascending:false});
 else qq=qq.order('is_pinned',{ascending:false}).order('created_at',{ascending:false});
@@ -242,19 +247,67 @@ function doSearch(){FILTER.q=si.value;homePage();}
 si.addEventListener('keydown',function(e){if(e.key==='Enter')doSearch();});
 function chip(label,on,fn){return h('button',{type:'button',class:'chip'+(on?' on':''),onclick:fn},label);}
 var hero=h('div',{class:'card hero'},h('h2',{},'Welcome, '+p.display_name),h('p',{class:'lead'},'Ask your questions, share what the Word is teaching you and grow with other believers.'),h('div',{class:'row'},h('button',{class:'btn',type:'button',onclick:function(){setTab('new');}},'Start a discussion'),h('button',{class:'btn alt',type:'button',onclick:shareInvite},'Invite a friend')));
-var modes=h('div',{class:'chips'},[['latest','Latest'],['trending','Trending'],['following','Following']].map(function(m){return chip(m[1],mode===m[0],function(){FILTER.mode=m[0];homePage();});}));
+var modes=h('div',{class:'chips'},[['latest','Latest'],['trending','Trending'],['following','Following'],['unanswered','Unanswered'],['studies','Bible studies']].map(function(m){return chip(m[1],mode===m[0],function(){FILTER.mode=m[0];homePage();});}));
 var cats=h('div',{class:'chips'},chip('All topics',!FILTER.cat,function(){FILTER.cat=null;homePage();}),ST.cats.map(function(c){return chip(cn(c),FILTER.cat===c.id,function(){FILTER.cat=c.id;homePage();});}));
 var pop=(top.length&&!FILTER.cat&&!q&&mode==='latest')?h('div',{class:'card'},h('h3',{},'Popular topics'),h('div',{class:'chips',style:'margin:6px 0 0'},top.map(function(c){return chip(cn(c)+' ('+cnt[c.id]+')',false,function(){FILTER.cat=c.id;homePage();});}))):null;
 var empty=h('div',{class:'card'},h('h3',{},mode==='following'?'You are not following any discussions yet':(q||FILTER.cat)?'No discussions match':'No discussions yet'),h('p',{class:'muted'},mode==='following'?'Open a discussion and tap Follow to keep up with it here.':(q||FILTER.cat)?'Try another word or choose a different topic.':'Be the first to ask a question or share what you are learning.'),h('button',{class:'btn',type:'button',onclick:function(){setTab('new');}},'Start a discussion'));
 app.replaceChildren(bannerFor(p),hero,h('div',{class:'row',style:'margin-bottom:10px'},si,h('button',{class:'btn',type:'button',style:'margin:0',onclick:doSearch},'Search')),modes,cats,pop,posts.length?posts.map(function(po){return postCard(po,pm);}):empty,
 h('p',{class:'muted',style:'text-align:center;margin:6px 0'},'Please keep every conversation respectful and rooted in the Word. See the Guidelines tab.'));
 });}).catch(fatal);}
+function isQuestionPost(po){var c=ST.cats.filter(function(x){return x.id===po.category_id;})[0];return !!c&&c.name==='Biblical Questions';}
+function whoPost(po,pm){return po.study_lesson_id?'TSC Team':who(pm,po.author_id);}
+var TRMISS=false;
+function trRows(entity,rows,fields){TRMISS=false;var L=TSC_I18N.lang;if(L==='en'||!rows||!rows.length||!sb)return Promise.resolve(rows);
+var ids=rows.map(function(r){return r.id;}).filter(Boolean);
+return sb.from('content_translations').select('entity_id,field,value').eq('entity',entity).eq('lang',L).eq('status','published').in('entity_id',ids).then(function(r){var m={};(r.data||[]).forEach(function(x){(m[x.entity_id]=m[x.entity_id]||{})[x.field]=x.value;});
+return rows.map(function(row){var t=m[row.id];if(!t){TRMISS=true;return row;}var o=Object.assign({},row),got=false;fields.forEach(function(f){if(t[f]){o[f]=t[f];got=true;}});if(!got)TRMISS=true;return o;});}).catch(function(){TRMISS=true;return rows;});}
+function trNote(){return (TRMISS&&TSC_I18N.lang!=='en')?h('p',{class:'banner'},'Some content is not yet available in '+TSC_I18N.name(TSC_I18N.lang)+'. The original is shown where a translation is missing.'):null;}
+function acceptAnswer(po,cid){sb.rpc('community_accept_answer',{p_post:po.id,p_comment:cid}).then(function(r){if(r.error){toast(friendly(r.error));return;}toast(cid?'Marked as the accepted answer.':'Accepted answer removed.');postPage(po.id);});}
+function modeChips(){return h('div',{class:'chips'},[['latest','Latest'],['trending','Trending'],['following','Following'],['unanswered','Unanswered'],['studies','Bible studies']].map(function(m){return h('button',{type:'button',class:'chip'+(FILTER.mode===m[0]?' on':''),onclick:function(){FILTER.mode=m[0];homePage();}},m[1]);}));}
+function openStudy(id){INAPP=true;location.hash='study='+id;}
+function openLesson(id){INAPP=true;location.hash='lesson='+id;}
+function studiesPage(){say('Loading...');
+Promise.all([sb.from('community_studies').select('id,title,description,scripture_range,sort_order').eq('status','published').order('sort_order',{ascending:true}),sb.from('community_study_lessons').select('id,study_id').eq('status','published'),sb.from('community_study_progress').select('lesson_id').eq('user_id',ST.user.id)]).then(function(rs){
+if(rs[0].error)throw rs[0].error;
+var studies=rs[0].data||[],lessons=rs[1].data||[],done={};(rs[2].data||[]).forEach(function(x){done[x.lesson_id]=1;});
+return trRows('study',studies,['title','description']).then(function(st){
+var cards=st.map(function(s){var ls=lessons.filter(function(l){return l.study_id===s.id;}),dn=ls.filter(function(l){return done[l.id];}).length;
+return h('article',{class:'card post',tabindex:'0',role:'link',onclick:function(){openStudy(s.id);},onkeydown:function(e){if(e.key==='Enter')openStudy(s.id);}},h('div',{class:'cat'},s.scripture_range||''),h('h3',{class:'pt'},s.title),s.description&&h('p',{class:'muted'},excerpt(s.description)),h('div',{class:'stat'},h('span',{},ls.length+(ls.length===1?' lesson':' lessons')),ls.length>0&&h('span',{},dn+' of '+ls.length+' lessons completed')));});
+app.replaceChildren(bannerFor(ST.profile),h('div',{class:'card hero'},h('h2',{},'Bible studies'),h('p',{class:'lead'},'Study the Word lesson by lesson and discuss each lesson with other believers.')),modeChips(),trNote(),cards.length?cards:h('div',{class:'card'},h('h3',{},'No studies yet'),h('p',{class:'muted'},'Bible studies will appear here when they are published.')));});
+}).catch(fatal);}
+function studyPage(id){say('Loading...');
+Promise.all([sb.from('community_studies').select('*').eq('id',id).eq('status','published').maybeSingle(),sb.from('community_study_lessons').select('id,lesson_no,title,scripture_ref').eq('study_id',id).eq('status','published').order('lesson_no',{ascending:true}),sb.from('community_study_progress').select('lesson_id').eq('user_id',ST.user.id)]).then(function(rs){
+var s=rs[0].data;if(!s){app.replaceChildren(h('div',{class:'card'},h('h3',{},'Study not available'),h('button',{class:'btn',type:'button',onclick:closePost},'Back')));return;}
+var ls=rs[1].data||[],done={};(rs[2].data||[]).forEach(function(x){done[x.lesson_id]=1;});
+return Promise.all([trRows('study',[s],['title','description']),trRows('study_lesson',ls,['title','scripture_ref'])]).then(function(tt){s=tt[0][0];ls=tt[1];
+app.replaceChildren(bannerFor(ST.profile),h('button',{class:'btn alt',type:'button',style:'margin:0 0 12px',onclick:closePost},'Back'),
+h('div',{class:'card'},s.scripture_range&&h('div',{class:'cat'},s.scripture_range),h('h2',{class:'big'},s.title),s.description&&h('div',{class:'body'},rich(s.description)),h('p',{class:'muted'},ls.filter(function(l){return done[l.id];}).length+' of '+ls.length+' lessons completed')),trNote(),
+ls.length?ls.map(function(l){return h('article',{class:'card post',tabindex:'0',role:'link',onclick:function(){openLesson(l.id);},onkeydown:function(e){if(e.key==='Enter')openLesson(l.id);}},h('div',{class:'cat'},'Lesson '+l.lesson_no,done[l.id]&&h('span',{class:'tag',style:'margin-left:8px'},'Completed')),h('h3',{class:'pt'},l.title),l.scripture_ref&&h('p',{class:'muted'},l.scripture_ref));}):h('div',{class:'card'},h('p',{class:'muted'},'Lessons will appear here soon.')));});
+}).catch(fatal);}
+function lessonPage(id){say('Loading...');
+sb.from('community_study_lessons').select('*').eq('id',id).eq('status','published').maybeSingle().then(function(r){
+var l=r.data;if(!l){app.replaceChildren(h('div',{class:'card'},h('h3',{},'Lesson not available'),h('button',{class:'btn',type:'button',onclick:closePost},'Back')));return;}
+return Promise.all([sb.from('community_studies').select('id,title').eq('id',l.study_id).maybeSingle(),sb.from('community_study_lessons').select('id,lesson_no').eq('study_id',l.study_id).eq('status','published').order('lesson_no',{ascending:true}),sb.from('community_study_progress').select('lesson_id').eq('user_id',ST.user.id).eq('lesson_id',id),l.discussion_post_id?sb.from('community_posts').select('id,comment_count,status').eq('id',l.discussion_post_id).maybeSingle():Promise.resolve({data:null}),trRows('study_lesson',[l],['title','scripture_ref','scripture_text','body','questions'])]).then(function(rs){
+var st=rs[0].data,sibs=rs[1].data||[],done=(rs[2].data||[]).length>0,dp=rs[3].data,L=rs[4][0],lessonTr=TRMISS;
+return trRows('study',st?[st]:[],['title']).then(function(sr){var sTitle=sr[0]?sr[0].title:'';var miss=lessonTr||TRMISS;TRMISS=miss;
+var idx=-1;sibs.forEach(function(x,i){if(x.id===id)idx=i;});var prev=idx>0?sibs[idx-1]:null,next=(idx>=0&&idx<sibs.length-1)?sibs[idx+1]:null;
+var doneBtn=h('button',{class:'btn'+(done?' alt':''),type:'button'},done?'Completed':'Mark as complete');
+doneBtn.addEventListener('click',function(){doneBtn.disabled=true;var o={lesson_id:id};var rq=done?sb.from('community_study_progress').delete().eq('user_id',ST.user.id).eq('lesson_id',id):sb.from('community_study_progress').insert(o);
+rq.then(function(x){doneBtn.disabled=false;if(x.error){toast(friendly(x.error));return;}done=!done;doneBtn.textContent=done?'Completed':'Mark as complete';doneBtn.className='btn'+(done?' alt':'');toast(done?'Lesson completed.':'Lesson marked as not completed.');});});
+var ref=L.scripture_ref||'',txt=L.scripture_text||'';
+app.replaceChildren(bannerFor(ST.profile),h('button',{class:'btn alt',type:'button',style:'margin:0 0 12px',onclick:closePost},'Back'),trNote(),
+h('div',{class:'card'},st&&h('div',{class:'cat',style:'cursor:pointer',onclick:function(){openStudy(st.id);}},sTitle||st.title),h('div',{class:'cat'},'Lesson '+l.lesson_no),h('h2',{class:'big'},L.title),
+(ref||txt)&&h('p',{class:'q'},ref+(txt?(ref?': ':'')+txt:'')),L.body&&h('div',{class:'body'},rich(L.body)),
+L.questions&&h('div',{},h('h3',{},'Reflection questions'),h('div',{class:'body'},rich(L.questions))),
+h('div',{style:'margin-top:10px'},doneBtn,(dp&&dp.status==='published')&&h('button',{class:'btn',type:'button',style:'margin-left:8px',onclick:function(){openPost(dp.id);}},'Join the discussion'),(dp&&dp.status==='published'&&dp.comment_count>0)&&h('p',{class:'muted',style:'margin-top:6px'},dp.comment_count+(dp.comment_count===1?' comment':' comments'))),
+h('div',{style:'margin-top:12px;display:flex;gap:8px;flex-wrap:wrap'},prev&&h('button',{class:'btn alt',type:'button',onclick:function(){location.hash='lesson='+prev.id;}},'Previous lesson'),next&&h('button',{class:'btn alt',type:'button',onclick:function(){location.hash='lesson='+next.id;}},'Next lesson'))));});});
+}).catch(fatal);}
 function postCard(po,pm){
 return h('article',{class:'card post'+(po.is_pinned?' pin':''),tabindex:'0',role:'link',onclick:function(){openPost(po.id);},onkeydown:function(e){if(e.key==='Enter')openPost(po.id);}},
-h('div',{class:'cat'},po.is_pinned&&h('span',{class:'tag'},'Pinned'),po.is_locked&&h('span',{class:'tag'},'Locked'),catName(po.category_id)),
+h('div',{class:'cat'},po.is_pinned&&h('span',{class:'tag'},'Pinned'),po.is_locked&&h('span',{class:'tag'},'Locked'),isQuestionPost(po)&&h('span',{class:'tag'},po.accepted_comment_id?'Answered':'Question'),catName(po.category_id)),
 h('h3',{class:'pt'},po.title),h('p',{class:'muted',style:'margin:2px 0 6px'},excerpt(po.body)),
 po.image_url&&h('img',{class:'img thumb',src:po.image_url,alt:'',loading:'lazy'}),
-h('div',{class:'meta'},who(pm,po.author_id)+' - '+ago(po.created_at)),
+h('div',{class:'meta'},whoPost(po,pm)+' - '+ago(po.created_at)),
 h('div',{class:'stat'},h('span',{},po.like_count+(po.like_count===1?' like':' likes')),h('span',{},po.comment_count+(po.comment_count===1?' comment':' comments'))));}
 
 function postPage(id){
@@ -275,6 +328,8 @@ return loadProfiles([po.author_id].concat(cms.map(function(c){return c.author_id
 function renderPost(po,cms,pm,fol){
 var me=ST.user.id,mine=po.author_id===me,reply=null;
 var canC=canPostNow(ST.profile)&&!po.is_locked&&po.status==='published';
+var isQ=isQuestionPost(po),acc=po.accepted_comment_id,accC=acc?cms.filter(function(x){return x.id===acc;})[0]:null;
+var accBox=accC?h('div',{class:'banner'},h('span',{class:'tag'},'Accepted answer'),h('div',{style:'margin-top:6px'},rich(accC.body)),h('p',{class:'meta'},who(pm,accC.author_id)+' - '+ago(accC.created_at))):null;
 function likeBtn(kind,obj){var k=(kind==='post'?'p:':'c:')+obj.id,col=kind==='post'?'post_id':'comment_id',b=h('button',{class:'lk',type:'button'}),busy=false;
 function paint(){var on=!!LIKES[k];b.className='lk'+(on?' on':'');b.textContent=(on?'Liked':'Like')+' ('+obj.like_count+')';b.setAttribute('aria-pressed',on?'true':'false');}
 paint();
@@ -299,15 +354,15 @@ function setReply(c){reply=c;note.replaceChildren();if(c){note.append('Replying 
 send.addEventListener('click',function(){cmsg.textContent='';var v=ta.value.trim();if(!v){cmsg.textContent='Write something first.';return;}send.disabled=true;
 sb.from('community_comments').insert({post_id:po.id,parent_id:reply?reply.id:null,body:v}).then(function(r){send.disabled=false;if(r.error){cmsg.textContent=friendly(r.error);return;}postPage(po.id);});});
 function node(c,d){var own=c.author_id===me,p=pm[c.author_id];
-return h('div',{class:'cm'},h('div',{class:'meta'},h('b',{},who(pm,c.author_id)),p?'  @'+p.username:'',' - '+ago(c.created_at)),h('div',{style:'margin-top:4px'},rich(c.body)),
-h('div',{},likeBtn('comment',c),canC&&act('Reply',function(){setReply(c);window.scrollTo(0,document.body.scrollHeight);}),act('Report',function(){reportDialog('comment',c.id);}),(own||ST.staff)&&act(own?'Delete':'Remove',function(){delComment(c,own);})),
+return h('div',{class:'cm'+(c.id===acc?' acc':'')},c.id===acc&&h('span',{class:'tag'},'Accepted answer'),h('div',{class:'meta'},h('b',{},who(pm,c.author_id)),p?'  @'+p.username:'',' - '+ago(c.created_at)),h('div',{style:'margin-top:4px'},rich(c.body)),
+h('div',{},likeBtn('comment',c),canC&&act('Reply',function(){setReply(c);window.scrollTo(0,document.body.scrollHeight);}),isQ&&(mine||ST.staff)&&act(c.id===acc?'Remove accepted mark':'Mark as answer',function(){acceptAnswer(po,c.id===acc?null:c.id);}),act('Report',function(){reportDialog('comment',c.id);}),(own||ST.staff)&&act(own?'Delete':'Remove',function(){delComment(c,own);})),
 (kids[c.id]||[]).map(function(x){return node(x,d+1);}));}
 var followBtn=act(fol?'Following':'Follow',function(){var b=followBtn;b.disabled=true;
 var rq=fol?sb.from('community_follows').delete().eq('user_id',me).eq('post_id',po.id):sb.from('community_follows').insert({post_id:po.id});
 rq.then(function(r){b.disabled=false;if(r.error){toast(friendly(r.error));return;}fol=!fol;b.textContent=fol?'Following':'Follow';b.className='lk'+(fol?' on':'');toast(fol?'You will be notified of new comments.':'You unfollowed this discussion.');});});
 followBtn.className='lk'+(fol?' on':'');
 var link=location.origin+location.pathname+'#post='+po.id;
-var tools=[likeBtn('post',po),followBtn,act('Share',function(){shareLink(link,po.title);}),!mine&&act('Report',function(){reportDialog('post',po.id);}),
+var tools=[likeBtn('post',po),followBtn,po.study_lesson_id&&act('Open the lesson',function(){location.hash='lesson='+po.study_lesson_id;}),act('Share',function(){shareLink(link,po.title);}),!mine&&act('Report',function(){reportDialog('post',po.id);}),
 mine&&act('Edit',function(){composePage(po);}),(mine||ST.staff)&&act('Delete',delPost)];
 var staffRow=ST.staff?h('div',{class:'banner',style:'margin:10px 0 0'},h('span',{class:'muted'},'Moderator tools  '),
 act(po.is_pinned?'Unpin':'Pin',function(){modPost({is_pinned:!po.is_pinned},po.is_pinned?'Unpinned.':'Pinned to the top.');}),
@@ -315,11 +370,11 @@ act(po.is_locked?'Unlock':'Lock',function(){modPost({is_locked:!po.is_locked},po
 act(po.status==='removed'?'Restore':'Remove',function(){if(po.status!=='removed'&&!window.confirm('Remove this discussion from the community?'))return;modPost({status:po.status==='removed'?'published':'removed'},po.status==='removed'?'Restored.':'Removed.');})):null;
 var form=canC?h('div',{style:'margin-top:12px'},note,ta,mentionBox(ta),cmsg,send):h('p',{class:'muted',style:'margin-top:10px'},po.is_locked?'This discussion is locked. New comments are turned off.':'Commenting is not available for your account right now.');
 app.replaceChildren(bannerFor(ST.profile),h('button',{class:'btn alt',type:'button',style:'margin:0 0 12px',onclick:closePost},'Back'),
-h('article',{class:'card'},h('div',{class:'cat'},po.is_pinned&&h('span',{class:'tag'},'Pinned'),po.is_locked&&h('span',{class:'tag'},'Locked'),po.status==='removed'&&h('span',{class:'tag'},'Removed'),catName(po.category_id)),
-h('h2',{class:'big'},po.title),h('div',{class:'meta'},h('b',{},who(pm,po.author_id)),pm[po.author_id]?'  @'+pm[po.author_id].username:'',' - '+fullWhen(po.created_at)),
+h('article',{class:'card'},h('div',{class:'cat'},po.is_pinned&&h('span',{class:'tag'},'Pinned'),po.is_locked&&h('span',{class:'tag'},'Locked'),po.status==='removed'&&h('span',{class:'tag'},'Removed'),isQ&&h('span',{class:'tag'},acc?'Answered':'Question'),po.study_lesson_id&&h('span',{class:'tag'},'Lesson'),catName(po.category_id)),
+h('h2',{class:'big'},po.title),h('div',{class:'meta'},h('b',{},whoPost(po,pm)),(pm[po.author_id]&&!po.study_lesson_id)?'  @'+pm[po.author_id].username:'',' - '+fullWhen(po.created_at)),
 h('div',{class:'body'},rich(po.body)),po.image_url&&h('img',{class:'img',src:po.image_url,alt:'Image shared with this discussion'}),
 h('div',{style:'margin-top:6px'},tools),staffRow),
-h('div',{class:'card'},h('h3',{},cms.length+(cms.length===1?' comment':' comments')),form,(kids.root||[]).length?(kids.root||[]).map(function(c){return node(c,0);}):h('p',{class:'muted',style:'margin-top:12px'},'No comments yet. Share a thought to start the conversation.')));}
+h('div',{class:'card'},h('h3',{},cms.length+(cms.length===1?' comment':' comments')),form,accBox,(kids.root||[]).length?(kids.root||[]).map(function(c){return node(c,0);}):h('p',{class:'muted',style:'margin-top:12px'},'No comments yet. Share a thought to start the conversation.')));}
 
 function composePage(po){
 var p=ST.profile;
